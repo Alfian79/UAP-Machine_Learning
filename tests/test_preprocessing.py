@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from stock_risk.preprocessing.pipeline import BASE_FEATURES, prepare_time_series
+from src.stock_risk.preprocessing.pipeline import BASE_FEATURES, prepare_time_series
 
 
 def make_sample_data(days: int = 120) -> pd.DataFrame:
