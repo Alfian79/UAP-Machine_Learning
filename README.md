@@ -101,6 +101,10 @@ python scripts/filter_des.py --input data/raw/idx-stock-features.csv --des data/
 
 Detail penggunaan dan batasan metodologi ada di [docs/data_filtering.md](docs/data_filtering.md).
 
+## Pipeline preprocessing time-series
+
+Rancangan preprocessing dan pencegahan data leakage didokumentasikan di [docs/preprocessing.md](docs/preprocessing.md). Implementasi awal tersedia di `src/stock_risk/preprocessing/pipeline.py`, dengan pengujian di `tests/test_preprocessing.py`. Pipeline menggunakan window 30 hari, target volatilitas terealisasi 5 hari berikutnya, 14 fitur numerik, pembagian kronologis, dan scaler yang hanya di-fit pada training. Jumlah sampel aktual harus dihitung dari file hasil filter yang dipakai; belum ada hasil training atau metrik model yang diklaim.
+
 ## Batasan metodologi DES
 
 Filter ini menunjukkan kecocokan ticker dengan snapshot DES yang diunggah. DES periode terbaru tidak boleh digunakan untuk menyimpulkan status syariah saham pada seluruh histori masa lalu. Untuk label syariah historis yang akurat, dibutuhkan arsip DES untuk setiap periode beserta tanggal efektifnya, lalu status saham dicocokkan terhadap tanggal perdagangan.
