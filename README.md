@@ -10,15 +10,16 @@ Penelitian membandingkan dua model Deep Learning untuk data runtun waktu:
 - Long Short-Term Memory (LSTM)
 - Gated Recurrent Unit (GRU)
 
-**Status proyek:** tahap fondasi repository dan perancangan pipeline. Belum ada model terlatih atau hasil evaluasi yang diklaim.
+**Status proyek:** fondasi data dan API unggah/filter sedang dibangun. Belum ada model terlatih atau hasil evaluasi yang diklaim.
 
 ## Tujuan
 
-1. Menyiapkan dataset saham dan metadata DES dengan proses yang dapat ditelusuri.
-2. Membentuk data time-series dengan urutan waktu yang benar.
-3. Mencegah data leakage melalui pemisahan data kronologis dan preprocessing yang hanya di-fit pada data training.
-4. Membandingkan LSTM dan GRU menggunakan metrik yang sesuai.
-5. Menyediakan dasar aplikasi web yang responsif dan mudah dipahami.
+1. Memungkinkan pengguna mengunggah dataset saham mentah dan dokumen DES terbaru melalui dashboard.
+2. Memvalidasi file dan menyaring saham berdasarkan kode yang tercantum pada dokumen DES yang diunggah.
+3. Menyediakan file hasil filter dan laporan audit yang dapat diunduh.
+4. Membentuk data time-series dengan urutan waktu yang benar.
+5. Membandingkan LSTM dan GRU tanpa data leakage.
+6. Menyajikan prediksi volatilitas dan kategori risiko melalui aplikasi web.
 
 ## Rencana teknologi
 
@@ -26,68 +27,98 @@ Penelitian membandingkan dua model Deep Learning untuk data runtun waktu:
 - pandas, NumPy, scikit-learn
 - TensorFlow / Keras
 - FastAPI untuk backend API
-- HTML, CSS, dan JavaScript untuk frontend (Custom Web)
-- Plotly.js untuk visualisasi (akan ditetapkan saat tahap UI)
+- HTML, CSS, dan JavaScript untuk frontend Custom Web
+- Plotly.js untuk visualisasi
+
+## Alur aplikasi yang direncanakan
+
+1. Pengguna mengunggah CSV saham mentah dan workbook DES OJK melalui dashboard.
+2. Backend memeriksa format file, kolom wajib, tanggal, dan struktur workbook.
+3. Sistem mencocokkan kode saham pada CSV dengan kode saham dalam DES.
+4. Dashboard menampilkan ringkasan data mentah, jumlah kode DES, ticker cocok/tidak cocok, dan ringkasan data hasil filter.
+5. Pengguna mengunduh CSV hasil filter beserta laporan audit.
+6. Dataset hasil filter diteruskan ke pipeline preprocessing dan model LSTM/GRU.
+
+Proses filter dibuat generik: tidak mengunci nama file atau periode DES tertentu. Label periode DES dimasukkan pengguna saat upload. Dataset mentah tidak ditimpa.
 
 ## Struktur repository
 
 ```text
 .
 ├── data/
-│   ├── raw/              # Data sumber; tidak di-commit
-│   ├── interim/          # Hasil antara; tidak di-commit
-│   └── processed/        # Dataset siap eksperimen; tidak di-commit
-├── notebooks/            # Eksplorasi dan eksperimen bertahap
+│   ├── raw/
+│   ├── interim/
+│   └── processed/
+├── scripts/
+│   └── filter_des.py       # Mesin filter yang dapat dipakai CLI dan API
 ├── src/
 │   └── stock_risk/
-│       ├── data/          # Validasi, pembersihan, dan pemuatan data
-│       ├── features/      # Pembuatan target dan fitur time-series
-│       ├── preprocessing/ # Split kronologis, scaling, windowing
-│       └── models/        # Implementasi LSTM dan GRU (tahap berikutnya)
-├── tests/                 # Pengujian pipeline
-├── docs/                  # Catatan metodologi dan keputusan penelitian
-├── .gitignore
-├── pyproject.toml
+│       ├── api/             # FastAPI
+│       ├── data/            # Validasi dan pengolahan data
+│       ├── features/
+│       ├── preprocessing/
+│       └── models/
+├── tests/
+├── notebooks/
+├── docs/
+├── requirements.txt
 └── README.md
 ```
 
-## Sumber data dan batasan
+## Menjalankan backend API
 
-Dataset fitur saham IDX dan dokumen DES OJK akan dicatat sumber, tanggal akses, periode berlaku, serta lisensinya di dokumentasi. Daftar DES Periode II 2026 hanya dapat mendukung label keanggotaan pada periode tersebut; daftar itu tidak boleh dianggap berlaku untuk seluruh histori 2015–2026. Pencocokan historis memerlukan arsip DES sesuai tanggal efektif masing-masing periode.
+Buat virtual environment dan instal dependensi:
 
-Dataset mentah dan file besar tidak disimpan di Git. Letakkan file lokal pada folder `data/raw/` sesuai petunjuk dokumentasi.
+```bash
+python -m venv .venv
+```
 
-## Rencana metodologi pipeline
+Windows PowerShell:
 
-1. Validasi skema dan kualitas data.
-2. Audit keanggotaan DES berdasarkan tanggal efektif.
-3. Hitung target volatilitas masa depan dari return, bukan menggunakan nilai masa depan sebagai fitur.
-4. Urutkan observasi per ticker dan tanggal.
-5. Pisahkan train/validation/test secara kronologis.
-6. Fit scaler hanya pada data training.
-7. Bentuk window historis per ticker tanpa mencampur urutan antar saham.
-8. Evaluasi LSTM dan GRU pada periode yang sama.
+```powershell
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+uvicorn src.stock_risk.api.app:app --reload
+```
 
-Detail parameter (panjang window, horizon, definisi volatilitas, dan ambang kategori risiko) akan ditetapkan dan didokumentasikan sebelum training.
+Setelah server berjalan:
+- Health check: `http://127.0.0.1:8000/health`
+- Dokumentasi API interaktif: `http://127.0.0.1:8000/docs`
+- Endpoint upload dan filter: `POST /api/data/filter`
 
-## Menjalankan proyek
+Endpoint menerima:
+- `stock_csv`: dataset saham mentah (.csv)
+- `des_excel`: workbook DES (.xlsx atau .xls)
+- `des_period`: label periode DES, misalnya "DES Periode II 2026"
 
-Petunjuk instalasi dan perintah menjalankan pipeline akan ditambahkan setelah fondasi kode dan dependensi ditetapkan.
+Respons berupa ZIP yang berisi CSV hasil filter, daftar ticker cocok/tidak cocok, dan laporan JSON. Dashboard nantinya akan menggunakan endpoint yang sama dan menyajikan isi laporan dalam tampilan yang lebih mudah dibaca.
+
+## Menjalankan filter melalui command line
+
+```bash
+python scripts/filter_des.py --input data/raw/idx-stock-features.csv --des data/raw/des-p2-2026.xlsx --label "DES Periode II 2026" --prefix des-p2-2026
+```
+
+Detail penggunaan dan batasan metodologi ada di [docs/data_filtering.md](docs/data_filtering.md).
+
+## Batasan metodologi DES
+
+Filter ini menunjukkan kecocokan ticker dengan snapshot DES yang diunggah. DES periode terbaru tidak boleh digunakan untuk menyimpulkan status syariah saham pada seluruh histori masa lalu. Untuk label syariah historis yang akurat, dibutuhkan arsip DES untuk setiap periode beserta tanggal efektifnya, lalu status saham dicocokkan terhadap tanggal perdagangan.
+
+Dataset sumber juga dapat memiliki survivorship bias apabila hanya mencakup saham yang masih aktif atau likuid saat dataset dibuat. Batasan ini harus dicatat dalam laporan penelitian.
+
+## Rencana metodologi model
+
+1. Audit kualitas dan cakupan data hasil filter.
+2. Susun target volatilitas masa depan dari return pada horizon yang ditetapkan.
+3. Urutkan observasi per ticker dan tanggal.
+4. Pisahkan train/validation/test secara kronologis.
+5. Fit scaler hanya pada data training.
+6. Bentuk window historis per ticker tanpa mencampur saham.
+7. Latih dan evaluasi LSTM serta GRU pada periode pengujian yang sama.
+
+Parameter window, horizon prediksi, definisi volatilitas, dan ambang kategori risiko akan ditetapkan serta didokumentasikan sebelum training.
 
 ## Lisensi dan atribusi
 
 Lisensi kode proyek akan ditentukan kemudian. Dataset pihak ketiga tetap mengikuti lisensi dan ketentuan atribusi dari pemilik sumbernya.
-
-
-## Reproducible DES filtering
-
-The raw-to-DES filtering step is implemented in `scripts/filter_des.py`. See [docs/data_filtering.md](docs/data_filtering.md) for input placement, installation, commands, generated reports, and the historical DES limitation.
-
-Quick start (after placing the raw CSV and OJK DES workbook in `data/raw/`):
-
-```bash
-pip install -r requirements.txt
-python scripts/filter_des.py --input data/raw/idx-stock-features.csv --des data/raw/des-p2-2026.xlsx
-```
-
-The script preserves the source columns and creates the filtered CSV plus an auditable JSON report. It does not modify the raw CSV.
