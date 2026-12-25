@@ -63,6 +63,14 @@ Dari root repository, pastikan dependensi terpasang:
 pip install -r requirements.txt
 ```
 
+Jalankan pipeline terhadap file hasil filter:
+
+```powershell
+python scripts/prepare_dataset.py --input "data/interim/filtered-stock-features-des-periode-i-2026.csv" --output-dir data/processed
+```
+
+Sesuaikan path input dengan lokasi CSV hasil ekstraksi ZIP. Script menghasilkan `stock_time_series.npz` dan `preprocessing-report.json`. File sumber tidak ditimpa.
+
 Contoh pemanggilan:
 
 ```python
