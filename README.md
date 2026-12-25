@@ -77,3 +77,17 @@ Petunjuk instalasi dan perintah menjalankan pipeline akan ditambahkan setelah fo
 ## Lisensi dan atribusi
 
 Lisensi kode proyek akan ditentukan kemudian. Dataset pihak ketiga tetap mengikuti lisensi dan ketentuan atribusi dari pemilik sumbernya.
+
+
+## Reproducible DES filtering
+
+The raw-to-DES filtering step is implemented in `scripts/filter_des.py`. See [docs/data_filtering.md](docs/data_filtering.md) for input placement, installation, commands, generated reports, and the historical DES limitation.
+
+Quick start (after placing the raw CSV and OJK DES workbook in `data/raw/`):
+
+```bash
+pip install -r requirements.txt
+python scripts/filter_des.py --input data/raw/idx-stock-features.csv --des data/raw/des-p2-2026.xlsx
+```
+
+The script preserves the source columns and creates the filtered CSV plus an auditable JSON report. It does not modify the raw CSV.
