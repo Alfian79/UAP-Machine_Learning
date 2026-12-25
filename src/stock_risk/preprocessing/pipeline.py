@@ -97,9 +97,10 @@ def _validate_and_transform(data: pd.DataFrame) -> tuple[pd.DataFrame, dict[str,
     future = df[return_cols].to_numpy(dtype=float)
     df[TARGET_NAME] = np.nan
     valid_future = np.isfinite(future).all(axis=1)
-    # Sample standard deviation (ddof=1), annualized by sqrt(252).
-    df.loc[valid_future, TARGET_NAME] = (
-        np.std(future[valid_future], axis=1, ddof=1) * np.sqrt(252.0)
+    # Annualized realized volatility: sqrt((252 / horizon) * sum(r_i ** 2)).
+    # The horizon is fixed at five future daily returns in this project.
+    df.loc[valid_future, TARGET_NAME] = np.sqrt(
+        (252.0 / 5.0) * np.sum(np.square(future[valid_future]), axis=1)
     )
 
     audit = {
@@ -115,8 +116,8 @@ def _validate_and_transform(data: pd.DataFrame) -> tuple[pd.DataFrame, dict[str,
         "feature_names": BASE_FEATURES,
         "target_name": TARGET_NAME,
         "target_definition": (
-            "Sample standard deviation (ddof=1) of the next five ret_1d values, "
-            "annualized by sqrt(252)."
+            "Annualized realized volatility from the next five ret_1d values: "
+            "sqrt((252/5) * sum(return_i squared))."
         ),
         "rows_without_complete_future_target": int((~valid_future).sum()),
     }
