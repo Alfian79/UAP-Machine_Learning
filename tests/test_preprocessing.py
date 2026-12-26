@@ -77,7 +77,7 @@ def test_horizon_controls_future_target_length_and_formula():
     assert "next 3 ret_1d values" in prepared.audit["target_definition"]
 
     first_ticker = prepared.train_tickers[0]
-    first_date = pd.Timestamp(prepared.train_dates[0])
+    first_date = pd.Timestamp(str(prepared.train_dates[0]))
     stock = data[data["ticker"] == first_ticker].sort_values("date").reset_index(drop=True)
     origin = stock.index[stock["date"] == first_date][0]
     future_returns = stock.loc[origin + 1 : origin + horizon, "ret_1d"].to_numpy()
