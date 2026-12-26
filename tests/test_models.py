@@ -10,5 +10,5 @@ def test_model_architecture_output_shape_and_nonnegative_activation(builder):
     model = builder(window_size=30, n_features=14)
     assert model.input_shape == (None, 30, 14)
     assert model.output_shape == (None, 1)
-    assert model.loss == "huber"
+    assert isinstance(model.loss, tf.keras.losses.Huber)
     assert model.layers[-1].activation.__name__ == "softplus"
