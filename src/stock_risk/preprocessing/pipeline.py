@@ -23,9 +23,6 @@ BASE_FEATURES = [
     "close_sma20_ratio", "close_sma50_ratio", "close_sma200_ratio",
     "log_volume", "log_avg_value_20d",
 ]
-TARGET_NAME = "future_volatility_5d"
-
-
 @dataclass
 class PreparedData:
     """Arrays and metadata ready to be passed to an LSTM or GRU."""
