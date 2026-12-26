@@ -66,3 +66,21 @@ def test_missing_required_column_is_rejected():
     data = make_sample_data().drop(columns=["ret_1d"])
     with pytest.raises(ValueError, match="ret_1d"):
         prepare_time_series(data, window_size=10, horizon=5)
+
+def test_horizon_controls_future_target_length_and_formula():
+    data = make_sample_data()
+    horizon = 3
+    prepared = prepare_time_series(data, window_size=10, horizon=horizon)
+
+    assert prepared.audit["horizon"] == horizon
+    assert prepared.audit["target_name"] == "future_volatility_3d"
+    assert "next 3 ret_1d values" in prepared.audit["target_definition"]
+
+    first_ticker = prepared.train_tickers[0]
+    first_date = pd.Timestamp(prepared.train_dates[0])
+    stock = data[data["ticker"] == first_ticker].sort_values("date").reset_index(drop=True)
+    origin = stock.index[stock["date"] == first_date][0]
+    future_returns = stock.loc[origin + 1 : origin + horizon, "ret_1d"].to_numpy()
+    expected = np.sqrt((252.0 / horizon) * np.sum(np.square(future_returns)))
+    assert prepared.y_train[0] == pytest.approx(expected, rel=1e-6)
+
