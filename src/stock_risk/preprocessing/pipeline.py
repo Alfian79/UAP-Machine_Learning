@@ -51,7 +51,9 @@ class PreparedData:
     feature_scaler: StandardScaler
 
 
-def _validate_and_transform(data: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, Any]]:
+def _validate_and_transform(
+    data: pd.DataFrame, horizon: int
+) -> tuple[pd.DataFrame, dict[str, Any], str]:
     missing = sorted(REQUIRED_COLUMNS.difference(data.columns))
     if missing:
         raise ValueError(f"Kolom wajib tidak ditemukan: {', '.join(missing)}")
@@ -86,21 +88,24 @@ def _validate_and_transform(data: pd.DataFrame) -> tuple[pd.DataFrame, dict[str,
         df["avg_value_20d_idr"].where(df["avg_value_20d_idr"] >= 0)
     )
 
-    # Target masa depan memakai lima return setelah tanggal observasi.
+    # Target masa depan memakai sejumlah return sesuai horizon.
     grouped_returns = df.sort_values(["ticker", "date"]).groupby("ticker", sort=False)["ret_1d"]
     future_returns = pd.concat(
-        [grouped_returns.shift(-step).rename(f"future_ret_{step}") for step in range(1, 6)],
+        [
+            grouped_returns.shift(-step).rename(f"future_ret_{step}")
+            for step in range(1, horizon + 1)
+        ],
         axis=1,
     )
     df = df.join(future_returns)
-    return_cols = [f"future_ret_{step}" for step in range(1, 6)]
+    return_cols = [f"future_ret_{step}" for step in range(1, horizon + 1)]
     future = df[return_cols].to_numpy(dtype=float)
-    df[TARGET_NAME] = np.nan
+    target_name = f"future_volatility_{horizon}d"
+    df[target_name] = np.nan
     valid_future = np.isfinite(future).all(axis=1)
     # Annualized realized volatility: sqrt((252 / horizon) * sum(r_i ** 2)).
-    # The horizon is fixed at five future daily returns in this project.
-    df.loc[valid_future, TARGET_NAME] = np.sqrt(
-        (252.0 / 5.0) * np.sum(np.square(future[valid_future]), axis=1)
+    df.loc[valid_future, target_name] = np.sqrt(
+        (252.0 / horizon) * np.sum(np.square(future[valid_future]), axis=1)
     )
 
     audit = {
@@ -114,14 +119,14 @@ def _validate_and_transform(data: pd.DataFrame) -> tuple[pd.DataFrame, dict[str,
         "date_min": str(df["date"].min().date()),
         "date_max": str(df["date"].max().date()),
         "feature_names": BASE_FEATURES,
-        "target_name": TARGET_NAME,
+        "target_name": target_name,
         "target_definition": (
-            "Annualized realized volatility from the next five ret_1d values: "
-            "sqrt((252/5) * sum(return_i squared))."
+            f"Annualized realized volatility from the next {horizon} ret_1d values: "
+            f"sqrt((252/{horizon}) * sum(return_i squared))."
         ),
         "rows_without_complete_future_target": int((~valid_future).sum()),
     }
-    return df.sort_values(["ticker", "date"]).reset_index(drop=True), audit
+    return df.sort_values(["ticker", "date"]).reset_index(drop=True), audit, target_name
 
 
 def prepare_time_series(
@@ -145,7 +150,7 @@ def prepare_time_series(
     if train_fraction + validation_fraction >= 1:
         raise ValueError("Jumlah proporsi train dan validation harus kurang dari 1.")
 
-    df, audit = _validate_and_transform(data)
+    df, audit, target_name = _validate_and_transform(data, horizon)
     all_dates = np.array(sorted(df["date"].dropna().unique()))
     if len(all_dates) < 10:
         raise ValueError("Jumlah tanggal unik terlalu sedikit untuk split time-series.")
@@ -168,7 +173,7 @@ def prepare_time_series(
     for ticker, stock in df.groupby("ticker", sort=True):
         stock = stock.sort_values("date").reset_index(drop=True)
         feature_values = stock[BASE_FEATURES].to_numpy(dtype=float)
-        targets = stock[TARGET_NAME].to_numpy(dtype=float)
+        targets = stock[target_name].to_numpy(dtype=float)
         dates = stock["date"].to_numpy()
 
         if len(stock) < window_size + horizon:
