@@ -63,9 +63,16 @@
         <span class="brand-mark"><svg viewBox="0 0 44 44" aria-hidden="true"><path d="M7 31.5 16.2 22l6.2 5.7L36.5 12" fill="none" stroke="#071812" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M26.5 12h10v10" fill="none" stroke="#071812" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="7.5" cy="31.5" r="3" fill="#071812"/></svg></span>
         <span class="brand-copy"><strong>equity<span>lens</span></strong><small>SHARIAH STOCK INTELLIGENCE</small></span>
       </a>
-      <div class="workspace-switch" aria-label="Workspace aktif">
-        <span class="workspace-switch-dot"></span><span><strong>Research workspace</strong><small>IDX · Shariah</small></span>
-        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+      <div class="workspace-menu-wrap">
+        <button class="workspace-switch" id="workspace-trigger" type="button" aria-label="Lihat workspace" aria-expanded="false" aria-controls="workspace-menu">
+          <span class="workspace-switch-dot"></span><span><strong>Research workspace</strong><small>IDX · Shariah</small></span>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+        </button>
+        <div class="workspace-menu hidden" id="workspace-menu" role="region" aria-label="Informasi workspace">
+          <div class="workspace-menu-heading">WORKSPACE ANDA</div>
+          <div id="workspace-list"><div class="workspace-menu-loading">Memuat workspace…</div></div>
+          <p>Workspace adalah ruang kerja untuk mengelompokkan dataset dan riset. Pemisahan dataset antar pengguna sedang disiapkan; pemilih ini belum mengganti sumber dataset dashboard.</p>
+        </div>
       </div>
       <div class="topnav-actions">
         <div class="topnav-connection"><i></i><span id="api-status">Menghubungkan API</span></div>
