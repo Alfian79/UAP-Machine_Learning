@@ -11,6 +11,8 @@ import re
 import shutil
 import tempfile
 import threading
+import urllib.error
+import urllib.request
 from datetime import datetime, timezone
 from functools import lru_cache
 from io import BytesIO
@@ -19,7 +21,7 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile, Header, Depends
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -46,6 +48,50 @@ app = FastAPI(
     version="0.3.0",
 )
 app.mount("/static", StaticFiles(directory=FRONTEND_DIR), name="static")
+
+def load_local_env() -> None:
+    """Load simple KEY=VALUE entries from the project .env without extra dependencies."""
+    env_path = BASE_DIR / ".env"
+    if not env_path.is_file():
+        return
+    for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+
+
+load_local_env()
+SUPABASE_URL = os.getenv("SUPABASE_URL", "").rstrip("/")
+SUPABASE_PUBLISHABLE_KEY = os.getenv("SUPABASE_PUBLISHABLE_KEY", "")
+
+
+def require_supabase_user(authorization: str | None = Header(default=None)) -> dict[str, Any]:
+    """Validate the bearer token against Supabase Auth; never trust browser-supplied user IDs."""
+    if not SUPABASE_URL or not SUPABASE_PUBLISHABLE_KEY:
+        raise HTTPException(status_code=503, detail="Supabase belum dikonfigurasi pada server.")
+    if not authorization or not authorization.lower().startswith("bearer "):
+        raise HTTPException(status_code=401, detail="Silakan login untuk melanjutkan.")
+    token = authorization.split(" ", 1)[1].strip()
+    request = urllib.request.Request(
+        f"{SUPABASE_URL}/auth/v1/user",
+        headers={"apikey": SUPABASE_PUBLISHABLE_KEY, "Authorization": f"Bearer {token}"},
+        method="GET",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=12) as response:
+            user = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        raise HTTPException(status_code=401, detail="Sesi login tidak valid atau sudah kedaluwarsa.") from exc
+    except (urllib.error.URLError, TimeoutError) as exc:
+        raise HTTPException(status_code=502, detail="Tidak dapat memverifikasi sesi ke Supabase.") from exc
+    if not isinstance(user, dict) or not user.get("id"):
+        raise HTTPException(status_code=401, detail="Identitas pengguna tidak dapat diverifikasi.")
+    return user
+
+
+
 
 
 def safe_filename(value: str) -> str:
@@ -132,6 +178,16 @@ def json_date(value: Any) -> str | None:
 @app.get("/")
 def root():
     return FileResponse(FRONTEND_DIR / "index.html")
+
+
+@app.get("/api/config")
+def get_public_config():
+    return {"configured": bool(SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY), "url": SUPABASE_URL, "publishable_key": SUPABASE_PUBLISHABLE_KEY}
+
+
+@app.get("/api/me")
+def get_current_profile(user: dict[str, Any] = Depends(require_supabase_user)):
+    return {"id": user["id"], "email": user.get("email"), "metadata": user.get("user_metadata", {}), "app_metadata": user.get("app_metadata", {})}
 
 
 @app.get("/health")
