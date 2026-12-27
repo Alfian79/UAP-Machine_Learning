@@ -1,128 +1,100 @@
-# Shariah Stock Volatility Forecasting and Risk Classification
+# EquityLens — Shariah Stock Volatility Analytics
 
 Proyek Ujian Akhir Praktikum Machine Learning — Informatics Laboratory, Universitas Muhammadiyah Malang.
 
-## Deskripsi
+EquityLens adalah dashboard analisis risiko volatilitas saham Indonesia yang menggabungkan data universe saham berbasis dokumen Daftar Efek Syariah (DES) OJK dengan model Deep Learning LSTM dan GRU.
 
-Aplikasi web untuk mempelajari dan memperkirakan volatilitas saham yang tercantum dalam Daftar Efek Syariah (DES) OJK, kemudian menyajikan interpretasi tingkat risiko berdasarkan hasil prediksi.
+## Fitur aplikasi
 
-Penelitian membandingkan dua model Deep Learning untuk data runtun waktu:
-- Long Short-Term Memory (LSTM)
-- Gated Recurrent Unit (GRU)
+- **Market Overview**: jumlah saham, observasi historis, tanggal data terakhir, median volatilitas, dan saham dengan volatilitas historis tertinggi.
+- **Stock Analysis**: pencarian ticker manual, validasi kode saham, grafik harga penutupan, SMA 20/50, volatilitas historis 20 hari, RSI, volume, dan estimasi volatilitas 5 hari bursa menggunakan LSTM serta GRU.
+- **Model Performance**: perbandingan MAE/RMSE, metrik klasifikasi risiko, dan confusion matrix.
+- **Data Workspace**: unggah dataset saham CSV dan workbook DES XLSX/XLS. Hasil filter langsung diaktifkan sebagai dataset dashboard tanpa mengubah file kode atau menyalin CSV secara manual.
+- **Unduh dataset aktif**: dataset yang sedang digunakan tetap dapat diunduh untuk audit atau pengolahan lanjutan.
 
-**Status proyek:** fondasi data dan API unggah/filter sedang dibangun. Belum ada model terlatih atau hasil evaluasi yang diklaim.
+## Teknologi
 
-## Tujuan
+- Python, pandas, NumPy
+- TensorFlow / Keras (LSTM dan GRU)
+- FastAPI
+- HTML, CSS, JavaScript, Chart.js
 
-1. Memungkinkan pengguna mengunggah dataset saham mentah dan dokumen DES terbaru melalui dashboard.
-2. Memvalidasi file dan menyaring saham berdasarkan kode yang tercantum pada dokumen DES yang diunggah.
-3. Menyediakan file hasil filter dan laporan audit yang dapat diunduh.
-4. Membentuk data time-series dengan urutan waktu yang benar.
-5. Membandingkan LSTM dan GRU tanpa data leakage.
-6. Menyajikan prediksi volatilitas dan kategori risiko melalui aplikasi web.
+## Menjalankan aplikasi secara lokal
 
-## Rencana teknologi
-
-- Python 3.10+
-- pandas, NumPy, scikit-learn
-- TensorFlow / Keras
-- FastAPI untuk backend API
-- HTML, CSS, dan JavaScript untuk frontend Custom Web
-- Plotly.js untuk visualisasi
-
-## Alur aplikasi yang direncanakan
-
-1. Pengguna mengunggah CSV saham mentah dan workbook DES OJK melalui dashboard.
-2. Backend memeriksa format file, kolom wajib, tanggal, dan struktur workbook.
-3. Sistem mencocokkan kode saham pada CSV dengan kode saham dalam DES.
-4. Dashboard menampilkan ringkasan data mentah, jumlah kode DES, ticker cocok/tidak cocok, dan ringkasan data hasil filter.
-5. Pengguna mengunduh CSV hasil filter beserta laporan audit.
-6. Dataset hasil filter diteruskan ke pipeline preprocessing dan model LSTM/GRU.
-
-Proses filter dibuat generik: tidak mengunci nama file atau periode DES tertentu. Label periode DES dimasukkan pengguna saat upload. Dataset mentah tidak ditimpa.
-
-## Struktur repository
-
-```text
-.
-├── data/
-│   ├── raw/
-│   ├── interim/
-│   └── processed/
-├── scripts/
-│   └── filter_des.py       # Mesin filter yang dapat dipakai CLI dan API
-├── src/
-│   └── stock_risk/
-│       ├── api/             # FastAPI
-│       ├── data/            # Validasi dan pengolahan data
-│       ├── features/
-│       ├── preprocessing/
-│       └── models/
-├── tests/
-├── notebooks/
-├── docs/
-├── requirements.txt
-└── README.md
-```
-
-## Menjalankan backend API
-
-Buat virtual environment dan instal dependensi:
-
-```bash
-python -m venv .venv
-```
-
-Windows PowerShell:
+Aktifkan virtual environment dan instal dependensi:
 
 ```powershell
+python -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 uvicorn src.stock_risk.api.app:app --reload
 ```
 
-Setelah server berjalan:
-- Health check: `http://127.0.0.1:8000/health`
-- Dokumentasi API interaktif: `http://127.0.0.1:8000/docs`
-- Endpoint upload dan filter: `POST /api/data/filter`
+Buka dashboard pada `http://127.0.0.1:8000`.
 
-Endpoint menerima:
-- `stock_csv`: dataset saham mentah (.csv)
-- `des_excel`: workbook DES (.xlsx atau .xls)
-- `des_period`: label periode DES, misalnya "DES Periode II 2026"
+Endpoint penting:
+- `GET /` — dashboard
+- `GET /health` — status API
+- `GET /api/data/active` — metadata dataset aktif
+- `GET /api/stocks` — daftar ticker dari dataset aktif
+- `GET /api/market/overview` — ringkasan pasar dan volatilitas
+- `GET /api/stocks/{ticker}/history` — riwayat harga dan indikator
+- `POST /api/predict` — prediksi volatilitas LSTM dan GRU
+- `POST /api/data/filter` — filter DES dan aktivasi dataset baru
+- `GET /api/data/download` — unduh dataset aktif
+- `GET /api/models/metrics` — metrik evaluasi model
 
-Respons berupa ZIP yang berisi CSV hasil filter, daftar ticker cocok/tidak cocok, dan laporan JSON. Dashboard nantinya akan menggunakan endpoint yang sama dan menyajikan isi laporan dalam tampilan yang lebih mudah dibaca.
+Dokumentasi API tersedia di `http://127.0.0.1:8000/docs`.
 
-## Menjalankan filter melalui command line
+## Cara memperbarui dataset melalui dashboard
 
-```bash
-python scripts/filter_des.py --input data/raw/idx-stock-features.csv --des data/raw/des-p2-2026.xlsx --label "DES Periode II 2026" --prefix des-p2-2026
+1. Buka menu **Data Workspace**.
+2. Pilih dataset saham mentah berformat CSV.
+3. Pilih workbook DES OJK berformat XLSX atau XLS.
+4. Isi label periode DES, misalnya `DES Periode II 2026`.
+5. Tekan **Filter dan aktifkan dataset**.
+6. Tunggu validasi selesai. Jika berhasil, dashboard otomatis memuat ulang daftar ticker, ringkasan pasar, dan grafik dari dataset baru.
+7. Buka **Analisis Saham** untuk memilih atau mengetik ticker yang ada pada universe baru.
+
+Dataset awal proyek tidak ditimpa. Backend membuat salinan workspace aktif pada `data/active/`; file tersebut diabaikan Git agar upload pengguna tidak masuk ke repository. Jika belum ada dataset aktif, aplikasi menginisialisasi workspace dari dataset baseline proyek.
+
+### Persyaratan kompatibilitas data
+
+CSV harus mempunyai kolom fitur historis yang digunakan model, termasuk `date`, `ticker`, `close`, `volume`, `vol_20d`, `sma_20`, `sma_50`, `sma_200`, `ret_1d`, `ret_5d`, `ret_20d`, `rsi_14`, `drawdown`, `beta_60d`, `corr_60d`, `rel_strength_20d`, dan `avg_value_20d_idr`. Jika kolom wajib tidak tersedia, sistem menolak aktivasi dan mempertahankan dataset aktif sebelumnya.
+
+## Cara kerja model
+
+- Input: 30 observasi perdagangan historis per ticker.
+- Fitur: 14 fitur numerik yang sama dengan pipeline training.
+- Model: LSTM dan GRU.
+- Output: estimasi volatilitas tahunan terealisasi untuk 5 hari perdagangan berikutnya.
+- Kategori risiko: Rendah, Sedang, Tinggi berdasarkan ambang kuantil yang dihitung pada data training.
+
+**Penting:** mengganti atau mengunggah dataset tidak otomatis melatih ulang model. Bobot LSTM/GRU dan scaler yang digunakan tetap artefak training yang sudah tersedia. Dataset baru hanya dapat diprediksi jika format fiturnya kompatibel dan memiliki setidaknya 30 observasi valid serta tanggal yang cukup mutakhir. Proses retraining harus dilakukan terpisah melalui pipeline training.
+
+## Batasan metodologi dan penggunaan
+
+- Filter DES mencocokkan ticker dengan snapshot dokumen DES yang diunggah. Snapshot periode tertentu tidak membuktikan bahwa suatu saham berstatus syariah pada seluruh tanggal historisnya. Analisis status historis memerlukan arsip DES dan tanggal efektif setiap periode.
+- Dataset sumber dapat memiliki survivorship bias apabila hanya mencakup saham yang masih aktif atau likuid saat dataset dibuat.
+- Volatilitas historis dan prediksi volatilitas bukan prediksi arah harga atau rekomendasi beli/jual.
+- Dashboard lokal menggunakan satu workspace dataset aktif pada satu instance backend. Pada deployment multi-pengguna, perlu isolasi workspace per pengguna/sesi agar unggahan satu pengguna tidak mengganti dataset pengguna lain.
+- File aktif disimpan di server yang menjalankan FastAPI; data tidak disimpan ke GitHub saat pengguna mengunggah melalui dashboard.
+
+## Struktur proyek
+
+```text
+frontend/                  # Dashboard HTML, CSS, JavaScript
+models/trained/             # Artefak model dan metrik
+data/interim/               # Dataset baseline hasil filter DES
+data/processed/             # Array preprocessing dan laporan
+data/active/                # Workspace aktif saat runtime (di-ignore Git)
+scripts/filter_des.py       # Mesin filter DES
+src/stock_risk/api/         # FastAPI
+src/stock_risk/inference/   # Prediksi LSTM dan GRU
+tests/                      # Pengujian
+reports/                    # Audit dan evaluasi eksperimen
 ```
 
-Detail penggunaan dan batasan metodologi ada di [docs/data_filtering.md](docs/data_filtering.md).
+## Atribusi data
 
-## Pipeline preprocessing time-series
-
-Rancangan preprocessing dan pencegahan data leakage didokumentasikan di [docs/preprocessing.md](docs/preprocessing.md). Implementasi awal tersedia di `src/stock_risk/preprocessing/pipeline.py`, dengan pengujian di `tests/test_preprocessing.py`. Pipeline menggunakan window 30 hari, target volatilitas terealisasi 5 hari berikutnya, 14 fitur numerik, pembagian kronologis, dan scaler yang hanya di-fit pada training. Jumlah sampel aktual harus dihitung dari file hasil filter yang dipakai; belum ada hasil training atau metrik model yang diklaim.
-
-## Batasan metodologi DES
-
-Filter ini menunjukkan kecocokan ticker dengan snapshot DES yang diunggah. DES periode terbaru tidak boleh digunakan untuk menyimpulkan status syariah saham pada seluruh histori masa lalu. Untuk label syariah historis yang akurat, dibutuhkan arsip DES untuk setiap periode beserta tanggal efektifnya, lalu status saham dicocokkan terhadap tanggal perdagangan.
-
-Dataset sumber juga dapat memiliki survivorship bias apabila hanya mencakup saham yang masih aktif atau likuid saat dataset dibuat. Batasan ini harus dicatat dalam laporan penelitian.
-
-## Rencana metodologi model
-
-1. Audit kualitas dan cakupan data hasil filter.
-2. Susun target volatilitas masa depan dari return pada horizon yang ditetapkan.
-3. Urutkan observasi per ticker dan tanggal.
-4. Pisahkan train/validation/test secara kronologis.
-5. Fit scaler hanya pada data training.
-6. Bentuk window historis per ticker tanpa mencampur saham.
-7. Latih dan evaluasi LSTM serta GRU pada periode pengujian yang sama.
-
-Parameter window, horizon prediksi, definisi volatilitas, dan ambang kategori risiko akan ditetapkan serta didokumentasikan sebelum training.
-
-## Lisensi dan atribusi
-
-Lisensi kode proyek akan ditentukan kemudian. Dataset pihak ketiga tetap mengikuti lisensi dan ketentuan atribusi dari pemilik sumbernya.
+Dataset saham dan dokumen DES mengikuti lisensi serta ketentuan atribusi dari masing-masing sumber. Status syariah mengacu pada dokumen DES OJK yang diunggah pengguna.
