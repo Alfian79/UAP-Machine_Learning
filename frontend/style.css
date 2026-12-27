@@ -632,3 +632,143 @@ button:focus-visible, a:focus-visible { outline: 2px solid #79ddb8; outline-offs
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+
+/* EquityLens visual refinement: unified typography, readable sizing, full-width navigation */
+:root {
+  --font-ui: "Inter", "Segoe UI", Arial, sans-serif;
+  --font-data: "JetBrains Mono", Consolas, monospace;
+}
+html, body, body * {
+  font-family: var(--font-ui);
+}
+body {
+  position: relative;
+  isolation: isolate;
+  font-size: 15px;
+  line-height: 1.55;
+  background:
+    radial-gradient(ellipse at 14% 4%, rgba(48, 130, 105, .14), transparent 36%),
+    radial-gradient(ellipse at 88% 12%, rgba(54, 103, 150, .12), transparent 34%),
+    #0a111b;
+}
+.app-shell { position: relative; z-index: 1; }
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: .24;
+  background-image:
+    linear-gradient(rgba(132, 170, 185, .055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(132, 170, 185, .055) 1px, transparent 1px);
+  background-size: 58px 58px;
+  mask-image: linear-gradient(to bottom, black, transparent 82%);
+}
+body::after {
+  content: "";
+  position: fixed;
+  z-index: -1;
+  pointer-events: none;
+  left: -18%;
+  right: -18%;
+  top: 8%;
+  height: 2px;
+  opacity: .55;
+  background: linear-gradient(90deg, transparent, rgba(105, 213, 173, .0) 15%, rgba(105, 213, 173, .35) 48%, rgba(120, 166, 211, .22) 65%, transparent);
+  filter: blur(5px);
+  animation: ambient-market-sweep 15s ease-in-out infinite;
+}
+@keyframes ambient-market-sweep {
+  0%, 100% { transform: translate3d(-7%, 0, 0); opacity: .18; }
+  50% { transform: translate3d(7%, 32vh, 0); opacity: .62; }
+}
+
+/* One display font across headings, controls, navigation and body copy. */
+h1, h2, h3, h4, p, label, button, input, select, textarea,
+.topnav-link, .account-trigger, .workspace-switch,
+.panel-heading, .section-heading, .stat-card, .mini-stat,
+.insight-banner, footer {
+  font-family: var(--font-ui) !important;
+}
+.brand-copy strong, .model-name { font-family: var(--font-ui) !important; }
+.panel-kicker, .section-overline, .eyebrow, .strip-label,
+.brand-copy small, .account-avatar, .matrix-cell:not(.header):not(.row-label),
+.model-highlight > strong, .forecast-box span {
+  font-family: var(--font-data) !important;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Readability: avoid tiny supporting copy and low-contrast labels. */
+.topnav-link { font-size: 13px; font-weight: 650; }
+.topnav-connection, .topnav-date, .topnav-date small,
+.account-trigger-copy strong, .account-trigger-copy small,
+.workspace-switch strong, .workspace-switch small { font-size: 12px; }
+.page-header .eyebrow, .section-overline, .panel-kicker,
+.strip-label { font-size: 11px; }
+.topbar-title p, .section-heading p { font-size: 14px; line-height: 1.7; }
+.section-heading h2 { font-size: 23px; }
+.panel-heading h3 { font-size: 18px; }
+.panel-heading p, .search-copy p, .chart-note,
+.stat-foot, .insight-banner p, .model-highlight p,
+.upload-intro p, .file-field small, .workspace-note p,
+.filter-result p, .forecast-interpretation { font-size: 13px; line-height: 1.7; }
+.stat-top, .mini-stat span, .mini-stat small,
+.risk-row, .indicator-list > div, .message,
+label, .primary-btn, .download-link { font-size: 13px; }
+.stat-value { font-size: 33px; }
+.mini-stat strong { font-size: 22px; }
+input[type="text"], select { font-size: 14px; min-height: 48px; }
+.primary-btn { min-height: 48px; }
+.active-dataset-strip { font-size: 13px; min-height: 48px; }
+.active-dataset-strip strong { font-size: 13px; }
+.date-chip, .panel-tag { font-size: 11px; }
+
+/* Four navigation destinations share the entire available row. */
+.topnav-bottom { width: 100%; padding-left: clamp(14px, 4.2vw, 64px); padding-right: clamp(14px, 4.2vw, 64px); }
+.topnav-links { display: flex; width: 100%; min-height: 52px; gap: 0; }
+.topnav-link { flex: 1 1 25%; justify-content: center; min-width: 0; min-height: 52px; padding: 0 12px; }
+.topnav-link.active::after { left: 12%; right: 12%; height: 3px; }
+
+/* IHSG market chart container */
+.ihsg-panel {
+  position: relative;
+  overflow: hidden;
+  margin: 0 0 16px;
+  border-color: rgba(105, 213, 173, .2);
+  background:
+    radial-gradient(ellipse at 92% 0%, rgba(105,213,173,.08), transparent 45%),
+    linear-gradient(145deg, rgba(22,39,55,.98), rgba(13,26,39,.98));
+}
+.ihsg-panel .panel-heading { margin-bottom: 12px; }
+.ihsg-chart-frame {
+  position: relative;
+  min-height: 340px;
+  overflow: hidden;
+  border: 1px solid rgba(150,180,198,.12);
+  border-radius: 11px;
+  background: rgba(8,16,26,.72);
+}
+.ihsg-chart-frame .tradingview-widget-container,
+.ihsg-chart-frame .tradingview-widget-container__widget { width: 100%; height: 340px; }
+.ihsg-credit { margin: 8px 2px 0; color: #9eb1bf; font-size: 11px; }
+.ihsg-credit a { color: #80dcb9; text-decoration: none; }
+
+/* Keep motion restrained and honor accessibility preferences. */
+@media (max-width: 760px) {
+  .topnav-link { font-size: 12px; gap: 6px; padding: 0 6px; }
+  .topnav-link .nav-icon { display: none; }
+  .ihsg-chart-frame, .ihsg-chart-frame .tradingview-widget-container,
+  .ihsg-chart-frame .tradingview-widget-container__widget { min-height: 290px; height: 290px; }
+  .panel-heading h3 { font-size: 16px; }
+}
+@media (max-width: 440px) {
+  .topnav-link { font-size: 11px; }
+  .topnav-bottom { padding-left: 6px; padding-right: 6px; }
+  .topnav-links { min-height: 46px; }
+  .topnav-link { min-height: 46px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body::after { animation: none !important; }
+}
