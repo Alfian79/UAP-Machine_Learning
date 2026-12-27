@@ -549,8 +549,9 @@ function getAvatarUrl(user, profile) {
   const googleIdentity = (user?.identities || []).find(identity => identity.provider === "google");
   const identityData = googleIdentity?.identity_data || {};
   const candidates = [
+    profile?.avatar_url,
     metadata.avatar_url, metadata.picture, metadata.photo_url,
-    identityData.picture, identityData.avatar_url, profile?.avatar_url
+    identityData.picture, identityData.avatar_url
   ];
   return candidates.find(value => typeof value === "string" && /^https:\/\//i.test(value.trim())) || "";
 }
