@@ -81,27 +81,38 @@ document.querySelectorAll("[data-page-link]").forEach(item => {
 
 const accountTrigger = $("account-trigger");
 const accountMenu = $("account-menu");
-if (accountTrigger && accountMenu) {
-  accountTrigger.addEventListener("click", event => {
-    event.stopPropagation();
-    const isOpen = accountTrigger.getAttribute("aria-expanded") === "true";
-    accountTrigger.setAttribute("aria-expanded", String(!isOpen));
-    accountMenu.classList.toggle("hidden", isOpen);
-  });
-  document.addEventListener("click", event => {
-    if (!event.target.closest(".account-menu-wrap")) {
-      accountTrigger.setAttribute("aria-expanded", "false");
-      accountMenu.classList.add("hidden");
-    }
-  });
-  document.addEventListener("keydown", event => {
-    if (event.key === "Escape") {
-      accountTrigger.setAttribute("aria-expanded", "false");
-      accountMenu.classList.add("hidden");
-      accountTrigger.focus();
-    }
-  });
+const workspaceTrigger = $("workspace-trigger");
+const workspaceMenu = $("workspace-menu");
+function closeTopMenus() {
+  accountTrigger?.setAttribute("aria-expanded", "false");
+  accountMenu?.classList.add("hidden");
+  workspaceTrigger?.setAttribute("aria-expanded", "false");
+  workspaceMenu?.classList.add("hidden");
 }
+accountTrigger?.addEventListener("click", event => {
+  event.stopPropagation();
+  const opening = accountTrigger.getAttribute("aria-expanded") !== "true";
+  closeTopMenus();
+  accountTrigger.setAttribute("aria-expanded", String(opening));
+  accountMenu.classList.toggle("hidden", !opening);
+});
+workspaceTrigger?.addEventListener("click", event => {
+  event.stopPropagation();
+  const opening = workspaceTrigger.getAttribute("aria-expanded") !== "true";
+  closeTopMenus();
+  workspaceTrigger.setAttribute("aria-expanded", String(opening));
+  workspaceMenu.classList.toggle("hidden", !opening);
+  if (opening) loadWorkspaceList();
+});
+document.addEventListener("click", event => {
+  if (!event.target.closest(".account-menu-wrap") && !event.target.closest(".workspace-menu-wrap")) closeTopMenus();
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape") {
+    closeTopMenus();
+    accountTrigger?.focus();
+  }
+});
 
 
 function setChartDefaults() {
@@ -548,14 +559,53 @@ function setAuthMode(mode) {
 function initials(name) {
   return String(name || "Pengguna").trim().split(/\s+/).slice(0,2).map(part=>part[0]||"").join("").toUpperCase() || "U";
 }
+function applyAvatar(element, name, user, profile) {
+  const avatarUrl = profile?.avatar_url || user?.user_metadata?.avatar_url || user?.user_metadata?.picture || user?.user_metadata?.photo_url || "";
+  let safeUrl = "";
+  try {
+    const parsed = new URL(avatarUrl, window.location.origin);
+    if (["https:", "http:"].includes(parsed.protocol)) safeUrl = parsed.href;
+  } catch (_) {}
+  element.textContent = safeUrl ? "" : initials(name);
+  element.style.backgroundImage = safeUrl ? `url("${safeUrl.replace(/["\\\\]/g, "")}")` : "";
+  element.classList.toggle("has-photo", Boolean(safeUrl));
+  element.setAttribute("aria-label", safeUrl ? `Foto profil ${name}` : `Inisial ${initials(name)}`);
+}
 function renderAccount(profile, user) {
   const name = profile?.display_name || user?.user_metadata?.full_name || user?.user_metadata?.name || user?.email?.split("@")[0] || "Pengguna";
-  $("account-trigger").querySelector(".account-avatar").textContent = initials(name);
+  applyAvatar($("account-trigger").querySelector(".account-avatar"), name, user, profile);
+  applyAvatar($("account-menu").querySelector(".account-menu-avatar"), name, user, profile);
   $("account-trigger").querySelector(".account-trigger-copy strong").textContent = name;
   $("account-trigger").querySelector(".account-trigger-copy small").textContent = "Akun terhubung";
   $("menu-user-name").textContent = name;
   $("menu-user-email").textContent = user?.email || "—";
-  $("account-menu").querySelector(".account-menu-avatar").textContent = initials(name);
+}
+async function loadWorkspaceList() {
+  const target = $("workspace-list");
+  try {
+    const { data, error } = await supabaseClient.from("workspaces").select("id,name").order("created_at", { ascending: true });
+    if (error) throw error;
+    target.replaceChildren();
+    if (!data?.length) {
+      const empty = document.createElement("div");
+      empty.className = "workspace-menu-loading";
+      empty.textContent = "Belum ada workspace pada akun ini.";
+      target.append(empty);
+      return;
+    }
+    data.forEach((workspace, index) => {
+      const item = document.createElement("div");
+      item.className = "workspace-option" + (index === 0 ? " is-current" : "");
+      const title = document.createElement("strong");
+      title.textContent = workspace.name || "Workspace tanpa nama";
+      const detail = document.createElement("small");
+      detail.textContent = index === 0 ? "Workspace terdaftar" : "Workspace tersedia";
+      item.append(title, detail);
+      target.append(item);
+    });
+  } catch (error) {
+    target.textContent = "Workspace belum dapat dimuat: " + error.message;
+  }
 }
 async function loadUserProfile() {
   const result = await supabaseClient.from("profiles").select("id,display_name,avatar_url,created_at,updated_at").eq("id", authUser.id).maybeSingle();
@@ -605,8 +655,11 @@ async function initializeAuth() {
         window.setTimeout(() => onAuthenticated(sessionNow), 0);
       } else if (event === "SIGNED_OUT") {
         authSession = null; authUser = null; userProfile = null; authReady = false;
+        closeTopMenus();
         $("auth-gate").classList.remove("hidden");
         $("profile-modal").classList.add("hidden");
+        $("sign-out").disabled = false;
+        $("sign-out").innerHTML = 'Keluar dari akun <span>↗</span>';
       }
     });
   } catch (error) {
@@ -651,28 +704,59 @@ $("forgot-password").addEventListener("click", async () => {
   } catch (error) { showAuthMessage(error.message, "error"); }
 });
 $("open-profile").addEventListener("click", () => {
-  $("account-menu").classList.add("hidden"); $("account-trigger").setAttribute("aria-expanded", "false");
-  $("profile-display-name").value = userProfile?.display_name || ""; $("profile-email").value = authUser?.email || "";
+  closeTopMenus();
+  if (!authUser) { showAuthMessage("Silakan masuk kembali untuk mengelola profil.", "error"); return; }
+  $("profile-display-name").value = userProfile?.display_name || authUser.user_metadata?.full_name || authUser.email?.split("@")[0] || "";
+  $("profile-email").value = authUser.email || "";
+  $("profile-message").textContent = "";
+  $("profile-message").className = "auth-message";
   $("profile-modal").classList.remove("hidden");
+  $("profile-display-name").focus();
 });
 $("profile-close").addEventListener("click", () => $("profile-modal").classList.add("hidden"));
 $("profile-modal").addEventListener("click", event => { if (event.target === $("profile-modal")) $("profile-modal").classList.add("hidden"); });
 $("profile-form").addEventListener("submit", async event => {
-  event.preventDefault(); const button = $("profile-save"); button.disabled = true;
+  event.preventDefault();
+  const button = $("profile-save");
+  button.disabled = true;
+  button.textContent = "Menyimpan…";
   try {
+    if (!authUser?.id) throw new Error("Sesi akun tidak ditemukan. Silakan login kembali.");
     const display_name = $("profile-display-name").value.trim();
     if (display_name.length < 2) throw new Error("Nama tampilan minimal 2 karakter.");
-    const { data, error } = await supabaseClient.from("profiles").update({ display_name, updated_at: new Date().toISOString() }).eq("id", authUser.id).select("id,display_name,avatar_url,created_at,updated_at").single();
+    const { data, error } = await supabaseClient.from("profiles")
+      .update({ display_name, updated_at: new Date().toISOString() })
+      .eq("id", authUser.id)
+      .select("id,display_name,avatar_url,created_at,updated_at")
+      .maybeSingle();
     if (error) throw error;
-    userProfile = data; renderAccount(userProfile, authUser);
-    $("profile-message").textContent = "Profil berhasil diperbarui."; $("profile-message").className = "auth-message success";
+    if (!data) throw new Error("Profil tidak ditemukan untuk akun ini. Muat ulang halaman lalu coba kembali.");
+    userProfile = data;
+    renderAccount(userProfile, authUser);
+    $("profile-message").textContent = "Profil berhasil diperbarui.";
+    $("profile-message").className = "auth-message success";
   } catch (error) {
-    $("profile-message").textContent = error.message; $("profile-message").className = "auth-message error";
-  } finally { button.disabled = false; }
+    $("profile-message").textContent = error.message;
+    $("profile-message").className = "auth-message error";
+  } finally {
+    button.disabled = false;
+    button.innerHTML = 'Simpan perubahan <span>→</span>';
+  }
 });
 $("sign-out").addEventListener("click", async () => {
-  const { error } = await supabaseClient.auth.signOut();
-  if (error) showAuthMessage(error.message, "error");
+  const button = $("sign-out");
+  button.disabled = true;
+  button.textContent = "Keluar…";
+  try {
+    const { error } = await supabaseClient.auth.signOut({ scope: "local" });
+    if (error) throw error;
+    closeTopMenus();
+  } catch (error) {
+    button.disabled = false;
+    button.innerHTML = 'Keluar dari akun <span>↗</span>';
+    $("profile-message").textContent = "Gagal keluar: " + error.message;
+    $("profile-message").className = "auth-message error";
+  }
 });
 setAuthMode("signin");
 
