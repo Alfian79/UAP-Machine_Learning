@@ -18,6 +18,44 @@
 <div class="market-ambient-chart" aria-hidden="true">
   <canvas id="market-candle-ambient"></canvas>
   </div>
+
+<div id="auth-gate" class="auth-gate">
+  <section class="auth-card" aria-labelledby="auth-title">
+    <a class="brand auth-brand" href="#" aria-label="EquityLens">
+      <span class="brand-mark"><svg viewBox="0 0 44 44" aria-hidden="true"><path d="M7 31.5 16.2 22l6.2 5.7L36.5 12" fill="none" stroke="#071812" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M26.5 12h10v10" fill="none" stroke="#071812" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="7.5" cy="31.5" r="3" fill="#071812"/></svg></span>
+      <span class="brand-copy"><strong>equity<span>lens</span></strong><small>SHARIAH STOCK INTELLIGENCE</small></span>
+    </a>
+    <div class="auth-overline">SECURE ACCESS · EQUITY RESEARCH</div>
+    <h1 id="auth-title">Selamat datang kembali</h1>
+    <p class="auth-subtitle" id="auth-subtitle">Masuk untuk membuka workspace dan analisis saham Anda.</p>
+    <form id="auth-form" class="auth-form">
+      <label for="auth-email">Alamat email</label>
+      <input id="auth-email" type="email" autocomplete="email" placeholder="nama@email.com" required>
+      <label for="auth-password">Kata sandi</label>
+      <input id="auth-password" type="password" autocomplete="current-password" minlength="8" placeholder="Minimal 8 karakter" required>
+      <div id="auth-name-wrap" class="hidden"><label for="auth-name">Nama lengkap</label><input id="auth-name" type="text" autocomplete="name" maxlength="80" placeholder="Nama yang ditampilkan"></div>
+      <button id="auth-submit" class="auth-submit" type="submit">Masuk ke EquityLens <span>→</span></button>
+    </form>
+    <button id="google-login" class="google-auth-button" type="button"><span class="google-g">G</span> Lanjutkan dengan Google</button>
+    <div class="auth-links"><button id="auth-mode-toggle" type="button">Belum punya akun? <strong>Daftar</strong></button><button id="forgot-password" type="button">Lupa kata sandi?</button></div>
+    <div id="auth-message" class="auth-message" role="status" aria-live="polite"></div>
+    <div class="auth-security-note"><span>◈</span> Akun dan workspace dilindungi Supabase Authentication.</div>
+  </section>
+</div>
+<div id="profile-modal" class="profile-modal hidden" role="dialog" aria-modal="true" aria-labelledby="profile-title">
+  <section class="profile-card">
+    <button id="profile-close" class="profile-close" type="button" aria-label="Tutup">×</button>
+    <div class="auth-overline">ACCOUNT SETTINGS</div><h2 id="profile-title">Profil pengguna</h2>
+    <p class="profile-description">Kelola identitas yang ditampilkan pada akun EquityLens.</p>
+    <form id="profile-form" class="auth-form">
+      <label for="profile-display-name">Nama tampilan</label><input id="profile-display-name" type="text" maxlength="80" required>
+      <label for="profile-email">Alamat email</label><input id="profile-email" type="email" readonly>
+      <button id="profile-save" class="auth-submit" type="submit">Simpan perubahan <span>→</span></button>
+    </form>
+    <div id="profile-message" class="auth-message" role="status" aria-live="polite"></div>
+  </section>
+</div>
+
 <div class="app-shell">
   <div class="app-topnav">
     <div class="topnav-main">
@@ -38,9 +76,9 @@
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
           </button>
           <div class="account-menu hidden" id="account-menu">
-            <strong>Profil pengguna</strong>
-            <p>Saat ini dashboard berjalan dalam mode demo. Login dan workspace pribadi akan diaktifkan pada tahap multi-pengguna.</p>
-            <span class="account-menu-status">Akun belum terhubung</span>
+            <div class="account-menu-user"><span class="account-avatar account-menu-avatar">GU</span><div><strong id="menu-user-name">Pengguna</strong><small id="menu-user-email">—</small></div></div>
+            <button id="open-profile" type="button">Kelola profil <span>↗</span></button>
+            <button id="sign-out" class="sign-out-button" type="button">Keluar dari akun <span>↗</span></button>
           </div>
         </div>
       </div>
@@ -182,6 +220,7 @@
     <footer><span>EQUITYLENS <b>·</b> RISET SAHAM SYARIAH</span><span>ESTIMASI RISIKO 5 HARI <b>·</b> LSTM &amp; GRU</span></footer>
   </main>
 </div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js"></script>
 <script src="/static/app.js"></script>
 </body>
 </html>
