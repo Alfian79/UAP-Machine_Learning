@@ -181,14 +181,23 @@ async function runStockAnalysis() {
   setMessage($("prediction-message"), `Mengambil riwayat dan menghitung estimasi risiko ${ticker}…`);
 
   try {
-    const [history, prediction] = await Promise.all([
-      fetchJSON(`/api/stocks/${encodeURIComponent(ticker)}/history?limit=180`),
-      fetchJSON("/api/predict", { method: "POST", body: (() => { const body = new FormData(); body.append("ticker", ticker); return body; })() })
-    ]);
+    const history = await fetchJSON(`/api/stocks/${encodeURIComponent(ticker)}/history?limit=180`);
     renderStockHistory(history);
-    renderPrediction(prediction);
     $("stock-workspace").classList.remove("hidden");
-    setMessage($("prediction-message"), `Analisis ${ticker} selesai. Riwayat ${integer(history.summary.observations)} observasi berhasil dimuat.`, "success");
+    try {
+      const body = new FormData();
+      body.append("ticker", ticker);
+      const prediction = await fetchJSON("/api/predict", { method: "POST", body });
+      renderPrediction(prediction);
+      setMessage($("prediction-message"), `Analisis ${ticker} selesai. Riwayat ${integer(history.summary.observations)} observasi berhasil dimuat.`, "success");
+    } catch (predictionError) {
+      $("forecast-interpretation").textContent = `Riwayat dan indikator berhasil dimuat, tetapi model belum dapat menghasilkan prediksi: ${predictionError.message}`;
+      $("lstm-value").textContent = "—";
+      $("gru-value").textContent = "—";
+      $("lstm-risk").textContent = "Belum tersedia";
+      $("gru-risk").textContent = "Belum tersedia";
+      setMessage($("prediction-message"), `Riwayat ${ticker} berhasil dimuat, tetapi prediksi belum tersedia: ${predictionError.message}`, "error");
+    }
   } catch (error) {
     $("stock-workspace").classList.add("hidden");
     setMessage($("prediction-message"), error.message, "error");
