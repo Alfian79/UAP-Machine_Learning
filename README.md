@@ -10,6 +10,7 @@ EquityLens adalah dashboard analisis risiko volatilitas saham Indonesia yang men
 - **Stock Analysis**: pencarian ticker manual, validasi kode saham, grafik harga penutupan, SMA 20/50, volatilitas historis 20 hari, RSI, volume, dan estimasi volatilitas 5 hari bursa menggunakan LSTM serta GRU.
 - **Model Performance**: perbandingan MAE/RMSE, metrik klasifikasi risiko, dan confusion matrix.
 - **Data Workspace**: unggah dataset saham CSV dan workbook DES XLSX/XLS. Hasil filter disimpan pada Supabase Storage privat dan diaktifkan hanya untuk workspace pengguna yang mengunggahnya.
+- **Profil akun**: nama profil dapat diperbarui, foto Google dipakai jika identitas Google terhubung, dan foto profil dapat diunggah sendiri (PNG/JPG/WEBP, maksimal 2 MB).
 - **Unduh dataset aktif**: dataset yang sedang digunakan tetap dapat diunduh untuk audit atau pengolahan lanjutan.
 
 ## Teknologi
