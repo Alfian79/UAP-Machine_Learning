@@ -33,6 +33,7 @@ Pada tahap awal, setiap pengguna baru mendapat satu workspace pribadi. Berbagi w
 
 Migration `supabase/migrations/202612270001_equitylens_multi_user.sql` membuat:
 - `profiles`: nama tampilan dan avatar.
+- Bucket `equitylens-avatars`: foto profil publik; operasi tulis dibatasi ke folder ID pengguna melalui Storage RLS.
 - `workspaces`: workspace dan pemiliknya.
 - `workspace_members`: keanggotaan dan role.
 - `workspace_datasets`: metadata dataset dan penanda dataset aktif.
@@ -62,6 +63,7 @@ Salin `.env.example` menjadi `.env` di komputer lokal. Jangan commit file `.env`
 - Dataset unggahan, file sumber CSV, workbook DES, dan laporan disimpan pada bucket Storage privat `equitylens-workspaces` dengan prefix workspace ID.
 - Metadata dan penanda dataset aktif disimpan pada `workspace_datasets`; pergantian dataset aktif dilakukan melalui fungsi Postgres transaksional `public.activate_workspace_dataset`.
 - RLS pada tabel dan Storage membatasi akses berdasarkan membership dan role workspace.
+- Foto profil dapat berasal dari metadata identitas Google atau diunggah manual ke bucket `equitylens-avatars` (maksimal 2 MB; format JPG/PNG/WEBP). Bucket avatar publik untuk menampilkan foto, tetapi upload/update/delete dibatasi pada folder ID pengguna melalui RLS.
 - Dataset baseline proyek tetap bersama dan read-only sebagai fallback jika workspace belum memiliki unggahan.
 - Cache file lokal berada pada `data/workspace-cache/<workspace_id>/` dan hanya dibaca setelah workspace diverifikasi.
 
