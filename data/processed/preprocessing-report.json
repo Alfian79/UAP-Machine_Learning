@@ -1,0 +1,80 @@
+{
+  "input_file": "filtered-stock-features-des-periode-i-2026.csv",
+  "arrays_file": "stock_time_series.npz",
+  "feature_names": [
+    "ret_1d",
+    "ret_5d",
+    "ret_20d",
+    "vol_20d",
+    "rsi_14",
+    "drawdown",
+    "beta_60d",
+    "corr_60d",
+    "rel_strength_20d",
+    "close_sma20_ratio",
+    "close_sma50_ratio",
+    "close_sma200_ratio",
+    "log_volume",
+    "log_avg_value_20d"
+  ],
+  "risk_thresholds": {
+    "low_upper": 0.2415566841761271,
+    "medium_upper": 0.41610334316889436
+  },
+  "split_dates": {
+    "train_end": "2023-04-28",
+    "validation_end": "2025-02-20",
+    "test_end": "2026-12-15"
+  },
+  "audit": {
+    "input_rows": 190579,
+    "rows_after_identity_validation": 190579,
+    "invalid_dates_removed": 0,
+    "empty_tickers_removed": 0,
+    "duplicate_date_ticker": 0,
+    "unique_tickers": 73,
+    "unique_dates": 2885,
+    "date_min": "2015-01-02",
+    "date_max": "2026-12-15",
+    "feature_names": [
+      "ret_1d",
+      "ret_5d",
+      "ret_20d",
+      "vol_20d",
+      "rsi_14",
+      "drawdown",
+      "beta_60d",
+      "corr_60d",
+      "rel_strength_20d",
+      "close_sma20_ratio",
+      "close_sma50_ratio",
+      "close_sma200_ratio",
+      "log_volume",
+      "log_avg_value_20d"
+    ],
+    "target_name": "future_volatility_5d",
+    "target_definition": "Annualized realized volatility from the next 5 ret_1d values: sqrt((252/5) * sum(return_i squared)).",
+    "rows_without_complete_future_target": 365,
+    "window_size": 30,
+    "horizon": 5,
+    "split_method": "chronological global trading dates; future target window contained within split",
+    "train_end": "2023-04-28",
+    "validation_end": "2025-02-20",
+    "test_end": "2026-12-15",
+    "train_samples": 121355,
+    "validation_samples": 30639,
+    "test_samples": 31068,
+    "dropped_missing_feature_windows": 4463,
+    "dropped_boundary_windows": 572,
+    "tickers_with_short_history": 0,
+    "risk_class_counts_train": {
+      "low": 40452,
+      "medium": 40451,
+      "high": 40452
+    },
+    "risk_thresholds": {
+      "low_upper": 0.2415566841761271,
+      "medium_upper": 0.41610334316889436
+    }
+  }
+}

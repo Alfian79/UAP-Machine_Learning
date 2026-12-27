@@ -1,0 +1,76 @@
+{
+  "lstm": {
+    "model": "lstm",
+    "model_path": "models\\trained\\lstm_volatility.keras",
+    "history_path": "models\\trained\\lstm_history.json",
+    "best_epoch": 3,
+    "epochs_completed": 9,
+    "best_validation_loss": 0.021503236144781113,
+    "test": {
+      "regression": {
+        "mae": 0.18394844233989716,
+        "rmse": 0.2823962984863375
+      },
+      "risk_classification": {
+        "accuracy": 0.5076284279644651,
+        "precision_macro": 0.5806680376410521,
+        "recall_macro": 0.49752458570016483,
+        "f1_macro": 0.49123084110405335,
+        "confusion_matrix": [
+          [
+            2437,
+            5685,
+            1042
+          ],
+          [
+            662,
+            6321,
+            2700
+          ],
+          [
+            304,
+            4904,
+            7013
+          ]
+        ]
+      }
+    }
+  },
+  "gru": {
+    "model": "gru",
+    "model_path": "models\\trained\\gru_volatility.keras",
+    "history_path": "models\\trained\\gru_history.json",
+    "best_epoch": 4,
+    "epochs_completed": 10,
+    "best_validation_loss": 0.02134297415614128,
+    "test": {
+      "regression": {
+        "mae": 0.18725666403770447,
+        "rmse": 0.2857876411002828
+      },
+      "risk_classification": {
+        "accuracy": 0.5144199819750225,
+        "precision_macro": 0.5720388765752267,
+        "recall_macro": 0.5032192282755574,
+        "f1_macro": 0.5007131635707579,
+        "confusion_matrix": [
+          [
+            2692,
+            5380,
+            1092
+          ],
+          [
+            830,
+            5988,
+            2865
+          ],
+          [
+            372,
+            4547,
+            7302
+          ]
+        ]
+      }
+    }
+  }
+}

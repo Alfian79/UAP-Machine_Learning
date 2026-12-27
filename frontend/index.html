@@ -1,0 +1,223 @@
+﻿<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0b1120">
+    <title>Shariah Stock Analytics</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+<div class="app-shell">
+    <aside class="sidebar">
+        <div class="brand">
+            <div class="brand-mark">S</div>
+            <div>
+                <strong>Shariah<span>Analytics</span></strong>
+                <small>STOCK RISK INTELLIGENCE</small>
+            </div>
+        </div>
+
+        <div class="nav-label">WORKSPACE</div>
+        <nav>
+            <a href="#overview" class="nav-item active"><span>▦</span> Overview</a>
+            <a href="#analysis" class="nav-item"><span>⌁</span> Stock Analysis</a>
+            <a href="#models" class="nav-item"><span>⌗</span> Model Performance</a>
+            <a href="#data" class="nav-item"><span>⇧</span> Data Management</a>
+        </nav>
+
+        <div class="sidebar-bottom">
+            <div class="status-indicator"><i></i> API Connection</div>
+            <small>UAP MACHINE LEARNING<br>Deep Learning Project</small>
+        </div>
+    </aside>
+
+    <main class="main-content">
+        <header class="topbar">
+            <div>
+                <div class="eyebrow">MARKET INTELLIGENCE / INDONESIA</div>
+                <h1>Stock Risk Dashboard</h1>
+                <p class="subtitle">Analisis dan estimasi risiko volatilitas saham syariah.</p>
+            </div>
+            <div class="topbar-right">
+                <div class="live-status"><i></i><span id="api-status">Memeriksa API</span></div>
+                <div class="avatar">SA</div>
+            </div>
+        </header>
+
+        <section id="overview">
+            <div class="section-heading">
+                <div>
+                    <h2>Market Overview</h2>
+                    <p>Ringkasan dataset dan eksperimen model.</p>
+                </div>
+                <span class="date-chip">DATA SNAPSHOT · 15 DEC 2026</span>
+            </div>
+
+            <div class="stats-grid">
+                <article class="stat-card">
+                    <div class="stat-top"><span>SAHAM TERSEDIA</span><span class="stat-icon">◈</span></div>
+                    <div class="stat-value" id="total-stocks">—</div>
+                    <div class="stat-foot">Ticker dalam dataset DES</div>
+                </article>
+                <article class="stat-card">
+                    <div class="stat-top"><span>DATA OBSERVASI</span><span class="stat-icon">▤</span></div>
+                    <div class="stat-value">190.579</div>
+                    <div class="stat-foot">Baris setelah filter DES</div>
+                </article>
+                <article class="stat-card">
+                    <div class="stat-top"><span>TEST SAMPLES</span><span class="stat-icon">⌁</span></div>
+                    <div class="stat-value">31.068</div>
+                    <div class="stat-foot">Sampel evaluasi model</div>
+                </article>
+                <article class="stat-card">
+                    <div class="stat-top"><span>INPUT FEATURES</span><span class="stat-icon">⠿</span></div>
+                    <div class="stat-value">14</div>
+                    <div class="stat-foot">Window 30 hari · Horizon 5 hari</div>
+                </article>
+            </div>
+        </section>
+
+        <section id="analysis" class="content-section">
+            <div class="section-heading">
+                <div>
+                    <h2>Stock Risk Analysis</h2>
+                    <p>Pilih saham untuk melihat estimasi volatilitas lima hari perdagangan berikutnya.</p>
+                </div>
+            </div>
+
+            <div class="analysis-layout">
+                <article class="panel prediction-panel">
+                    <div class="panel-heading">
+                        <div><span class="panel-kicker">FORECAST ENGINE</span><h3>Analisis Saham</h3></div>
+                        <span class="model-tag">LSTM + GRU</span>
+                    </div>
+
+                    <label for="ticker-select">Pilih kode saham</label>
+                    <div class="search-row">
+                        <select id="ticker-select"><option value="">Memuat daftar saham...</option></select>
+                        <button id="predict-btn" class="primary-btn">Analisis <span>→</span></button>
+                    </div>
+                    <div id="prediction-message" class="message">Pilih ticker untuk memulai analisis.</div>
+
+                    <div id="prediction-result" class="prediction-result hidden">
+                        <div class="result-header">
+                            <div><span class="panel-kicker">HASIL ESTIMASI</span><h2 id="result-ticker">—</h2></div>
+                            <span id="result-risk" class="risk-pill">—</span>
+                        </div>
+                        <div class="result-date">Data valid terakhir: <strong id="result-date">—</strong></div>
+                        <div class="forecast-grid">
+                            <div class="forecast-box">
+                                <span>LSTM FORECAST</span>
+                                <strong id="lstm-value">—</strong>
+                                <small>Volatilitas tahunan</small>
+                                <em id="lstm-risk">—</em>
+                            </div>
+                            <div class="forecast-box">
+                                <span>GRU FORECAST</span>
+                                <strong id="gru-value">—</strong>
+                                <small>Volatilitas tahunan</small>
+                                <em id="gru-risk">—</em>
+                            </div>
+                        </div>
+                        <div class="result-details">
+                            <div><span>Harga terakhir</span><strong id="result-price">—</strong></div>
+                            <div><span>Volatilitas historis</span><strong id="result-historical">—</strong></div>
+                            <div><span>Horizon prediksi</span><strong>5 hari bursa</strong></div>
+                        </div>
+                        <p class="disclaimer">Estimasi berbasis model historis, bukan kepastian kondisi pasar atau rekomendasi beli/jual saham.</p>
+                    </div>
+                </article>
+
+                <article class="panel model-summary-panel">
+                    <div class="panel-heading">
+                        <div><span class="panel-kicker">MODEL COMPARISON</span><h3>Perbandingan Model</h3></div>
+                    </div>
+                    <div class="chart-wrap"><canvas id="modelChart"></canvas></div>
+                    <div class="legend-note"><i class="dot lstm-dot"></i> LSTM <i class="dot gru-dot"></i> GRU</div>
+                    <div class="insight-box">
+                        <strong>Insight eksperimen</strong>
+                        <p>LSTM menghasilkan error regresi lebih rendah, sedangkan GRU memperoleh hasil klasifikasi risiko sedikit lebih baik.</p>
+                    </div>
+                </article>
+            </div>
+        </section>
+
+        <section id="models" class="content-section">
+            <div class="section-heading">
+                <div>
+                    <h2>Model Performance</h2>
+                    <p>Evaluasi pada data test yang dipisahkan secara kronologis.</p>
+                </div>
+            </div>
+
+            <div class="metrics-grid">
+                <article class="panel metric-panel">
+                    <div class="panel-heading"><div><span class="panel-kicker">REGRESSION</span><h3>Prediction Error</h3></div></div>
+                    <div class="chart-wrap"><canvas id="errorChart"></canvas></div>
+                    <p class="chart-caption">Semakin rendah nilai MAE dan RMSE, semakin kecil rata-rata kesalahan prediksi.</p>
+                </article>
+                <article class="panel metric-panel">
+                    <div class="panel-heading"><div><span class="panel-kicker">CLASSIFICATION</span><h3>Risk Classification</h3></div></div>
+                    <div class="chart-wrap"><canvas id="classificationChart"></canvas></div>
+                    <p class="chart-caption">Accuracy dan Macro F1 digunakan untuk mengevaluasi klasifikasi Low, Medium, dan High.</p>
+                </article>
+            </div>
+
+            <article class="panel confusion-panel">
+                <div class="panel-heading">
+                    <div><span class="panel-kicker">CLASSIFICATION DETAIL</span><h3>Confusion Matrix</h3></div>
+                    <select id="matrix-model" class="small-select">
+                        <option value="lstm">LSTM</option>
+                        <option value="gru">GRU</option>
+                    </select>
+                </div>
+                <p class="matrix-caption">Baris menunjukkan kelas aktual, kolom menunjukkan kelas prediksi.</p>
+                <div id="confusion-matrix" class="matrix-container"></div>
+            </article>
+        </section>
+
+        <section id="data" class="content-section">
+            <div class="section-heading">
+                <div>
+                    <h2>Data Management</h2>
+                    <p>Unggah dataset saham dan dokumen DES untuk melakukan penyaringan.</p>
+                </div>
+            </div>
+
+            <article class="panel upload-panel">
+                <div class="upload-intro">
+                    <div class="upload-symbol">⇧</div>
+                    <div><h3>DES Stock Filtering</h3><p>Sistem akan mencocokkan ticker pada CSV dengan daftar saham dalam dokumen DES OJK.</p></div>
+                </div>
+                <form id="filter-form">
+                    <div class="upload-fields">
+                        <div class="file-field">
+                            <label for="stock-file">Dataset saham (CSV)</label>
+                            <input id="stock-file" type="file" accept=".csv" required>
+                        </div>
+                        <div class="file-field">
+                            <label for="des-file">Dokumen DES (XLSX / XLS)</label>
+                            <input id="des-file" type="file" accept=".xlsx,.xls" required>
+                        </div>
+                    </div>
+                    <label for="des-period">Label periode DES</label>
+                    <input id="des-period" type="text" placeholder="Contoh: DES Periode II 2026" required>
+                    <button class="primary-btn" type="submit" id="filter-btn">Proses Penyaringan <span>→</span></button>
+                </form>
+                <div id="filter-message" class="message"></div>
+            </article>
+        </section>
+
+        <footer>
+            <span>SHARIAH STOCK ANALYTICS</span>
+            <span>Deep Learning · LSTM & GRU · FastAPI</span>
+        </footer>
+    </main>
+</div>
+<script src="/static/app.js"></script>
+</body>
+</html>
