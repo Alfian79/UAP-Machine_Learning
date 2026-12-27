@@ -166,7 +166,7 @@ def _workspace_record(workspace_id: str, token: str) -> dict[str, Any] | None:
 def _storage_object(path: str, token: str) -> bytes:
     safe_path = quote(path, safe="/")
     result = supabase_user_request(
-        f"/storage/v1/object/{STORAGE_BUCKET}/{safe_path}", token
+        f"/storage/v1/object/authenticated/{STORAGE_BUCKET}/{safe_path}", token
     )
     if isinstance(result, (dict, list)):
         return json.dumps(result, ensure_ascii=False).encode("utf-8")
