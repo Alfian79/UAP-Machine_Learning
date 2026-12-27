@@ -18,6 +18,8 @@ from functools import lru_cache
 from io import BytesIO
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
+from uuid import uuid4
 
 import numpy as np
 import pandas as pd
@@ -163,6 +165,205 @@ def activate_dataset(csv_path: Path, metadata: dict[str, Any], report: dict[str,
     _read_dataset_cached.cache_clear()
 
 
+WORKSPACE_CACHE_DIR = BASE_DIR / "data" / "workspace-cache"
+STORAGE_BUCKET = "equitylens-workspaces"
+MAX_UPLOAD_BYTES = 50 * 1024 * 1024
+
+
+def supabase_user_request(path: str, token: str, method: str = "GET", payload: Any = None,
+                          body: bytes | None = None, content_type: str | None = None,
+                          prefer: str | None = None) -> Any:
+    """Call Supabase Data API or Storage using the current user's JWT and RLS."""
+    if not SUPABASE_URL or not SUPABASE_PUBLISHABLE_KEY:
+        raise HTTPException(status_code=503, detail="Supabase belum dikonfigurasi.")
+    headers = {"apikey": SUPABASE_PUBLISHABLE_KEY, "Authorization": f"Bearer {token}"}
+    data = body
+    if payload is not None:
+        data = json.dumps(payload).encode("utf-8")
+        headers["Content-Type"] = "application/json"
+    elif content_type:
+        headers["Content-Type"] = content_type
+    if prefer:
+        headers["Prefer"] = prefer
+    request = urllib.request.Request(SUPABASE_URL + path, data=data, headers=headers, method=method)
+    try:
+        with urllib.request.urlopen(request, timeout=90) as response:
+            raw = response.read()
+            if not raw:
+                return None
+            if "application/json" in response.headers.get("Content-Type", ""):
+                return json.loads(raw.decode("utf-8"))
+            return raw
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace")
+        try:
+            detail = json.loads(detail).get("message") or json.loads(detail).get("error") or detail
+        except (ValueError, AttributeError):
+            pass
+        raise HTTPException(status_code=exc.code, detail=f"Supabase menolak operasi: {detail[:700]}") from exc
+    except (urllib.error.URLError, TimeoutError) as exc:
+        raise HTTPException(status_code=502, detail="Tidak dapat menghubungi layanan Supabase.") from exc
+
+
+def get_user_token(authorization: str | None) -> str:
+    if not authorization or not authorization.lower().startswith("bearer "):
+        raise HTTPException(status_code=401, detail="Sesi login diperlukan.")
+    return authorization.split(" ", 1)[1].strip()
+
+
+def get_user_workspace(user: dict[str, Any], token: str) -> dict[str, Any]:
+    rows = supabase_user_request(
+        "/rest/v1/workspaces?select=id,name,owner_id&order=created_at.asc&limit=1", token
+    ) or []
+    if rows:
+        return rows[0]
+    created = supabase_user_request(
+        "/rest/v1/workspaces", token, method="POST",
+        payload={"owner_id": user["id"], "name": "Workspace Utama"},
+        prefer="return=representation",
+    ) or []
+    if not created:
+        raise HTTPException(status_code=500, detail="Workspace pribadi belum dapat dibuat.")
+    return created[0]
+
+
+def _workspace_record(workspace_id: str, token: str) -> dict[str, Any] | None:
+    rows = supabase_user_request(
+        f"/rest/v1/workspace_datasets?workspace_id=eq.{quote(workspace_id)}&is_active=eq.true&select=*&limit=1",
+        token,
+    ) or []
+    return rows[0] if rows else None
+
+
+def _storage_object(path: str, token: str) -> bytes:
+    safe_path = quote(path, safe="/")
+    result = supabase_user_request(
+        f"/storage/v1/object/{STORAGE_BUCKET}/{safe_path}", token
+    )
+    if not isinstance(result, bytes):
+        raise HTTPException(status_code=502, detail="Supabase Storage mengembalikan file yang tidak valid.")
+    return result
+
+
+def _upload_storage_object(path: str, content: bytes, mime: str, token: str) -> None:
+    safe_path = quote(path, safe="/")
+    supabase_user_request(
+        f"/storage/v1/object/{STORAGE_BUCKET}/{safe_path}", token,
+        method="POST", body=content, content_type=mime, prefer="resolution=overwrite",
+    )
+
+
+def get_workspace_dataset_context(user: dict[str, Any], token: str) -> tuple[pd.DataFrame, dict[str, Any], dict[str, Any] | None, dict[str, Any]]:
+    workspace = get_user_workspace(user, token)
+    record = _workspace_record(workspace["id"], token)
+    if not record:
+        if not DEFAULT_DATASET.is_file():
+            raise HTTPException(status_code=500, detail="Dataset dasar proyek tidak ditemukan.")
+        frame = pd.read_csv(DEFAULT_DATASET)
+        latest = pd.to_datetime(frame["date"], errors="coerce").max()
+        metadata = {
+            "dataset_name": "Dataset awal proyek",
+            "des_period_label": "DES Periode I 2026 (dataset awal)",
+            "source_type": "project_baseline",
+            "rows": int(len(frame)),
+            "total_tickers": int(frame["ticker"].nunique()),
+            "latest_data_date": latest.strftime("%Y-%m-%d") if pd.notna(latest) else None,
+            "note": "Dataset awal bersama bersifat read-only. Dataset yang diunggah disimpan terpisah pada workspace pribadi.",
+        }
+        return frame, metadata, None, workspace
+
+    cache_dir = WORKSPACE_CACHE_DIR / workspace["id"]
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    cache_file = cache_dir / f"{record['id']}.csv"
+    if not cache_file.is_file():
+        content = _storage_object(record["stock_object_path"], token)
+        temp_file = cache_file.with_suffix(".csv.tmp")
+        temp_file.write_bytes(content)
+        os.replace(temp_file, cache_file)
+    frame = pd.read_csv(cache_file)
+    metadata = {
+        **(record.get("metadata") or {}),
+        "dataset_name": record.get("dataset_name"),
+        "des_period_label": record.get("des_period_label"),
+        "source_type": "workspace_upload",
+        "rows": int(record.get("row_count") or len(frame)),
+        "total_tickers": int(record.get("ticker_count") or frame["ticker"].nunique()),
+        "latest_data_date": record.get("latest_data_date"),
+        "dataset_id": record["id"],
+        "activated_at": record.get("created_at"),
+    }
+    return frame, metadata, record, workspace
+
+
+def get_workspace_report(record: dict[str, Any] | None, token: str) -> dict[str, Any]:
+    if not record:
+        return {"message": "Dataset awal proyek belum memiliki laporan filter DES."}
+    report_path = (record.get("metadata") or {}).get("report_object_path")
+    if not report_path:
+        return {"message": "Laporan filter untuk dataset ini tidak tersedia."}
+    return json.loads(_storage_object(report_path, token).decode("utf-8"))
+
+
+def store_workspace_dataset(
+    user: dict[str, Any], token: str, filtered_path: Path, raw_stock: bytes, des_file: bytes,
+    des_extension: str, metadata: dict[str, Any], report: dict[str, Any],
+) -> dict[str, Any]:
+    workspace = get_user_workspace(user, token)
+    dataset_id = str(uuid4())
+    base = f"{workspace['id']}/{dataset_id}"
+    filtered_object = f"{base}/filtered-stock-features.csv"
+    raw_object = f"{base}/source-stock-data.csv"
+    des_object = f"{base}/source-des{des_extension}"
+    report_object = f"{base}/filter-report.json"
+
+    # Upload every object before changing the active pointer. A failed upload leaves the old dataset active.
+    _upload_storage_object(filtered_object, filtered_path.read_bytes(), "text/csv", token)
+    _upload_storage_object(raw_object, raw_stock, "text/csv", token)
+    des_mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" if des_extension == ".xlsx" else "application/vnd.ms-excel"
+    _upload_storage_object(des_object, des_file, des_mime, token)
+    _upload_storage_object(report_object, json.dumps(report, ensure_ascii=False).encode("utf-8"), "application/json", token)
+
+    previous = _workspace_record(workspace["id"], token)
+    if previous:
+        supabase_user_request(
+            f"/rest/v1/workspace_datasets?id=eq.{quote(previous['id'])}",
+            token, method="PATCH", payload={"is_active": False}, prefer="return=minimal",
+        )
+    record_metadata = {
+        **metadata,
+        "raw_stock_object_path": raw_object,
+        "report_object_path": report_object,
+        "source_stock_file": metadata.get("source_stock_file"),
+        "source_des_file": metadata.get("source_des_file"),
+    }
+    try:
+        inserted = supabase_user_request(
+            "/rest/v1/workspace_datasets", token, method="POST",
+            payload={
+                "id": dataset_id, "workspace_id": workspace["id"], "uploaded_by": user["id"],
+                "dataset_name": metadata["dataset_name"], "des_period_label": metadata["des_period_label"],
+                "stock_object_path": filtered_object, "des_object_path": des_object, "is_active": True,
+                "row_count": metadata["rows"], "ticker_count": metadata["total_tickers"],
+                "latest_data_date": metadata["latest_data_date"], "metadata": record_metadata,
+            },
+            prefer="return=representation",
+        ) or []
+        if not inserted:
+            raise HTTPException(status_code=500, detail="Metadata dataset tidak berhasil disimpan.")
+        return {**record_metadata, "dataset_id": dataset_id, "workspace_id": workspace["id"]}
+    except Exception:
+        if previous:
+            supabase_user_request(
+                f"/rest/v1/workspace_datasets?id=eq.{quote(previous['id'])}",
+                token, method="PATCH", payload={"is_active": True}, prefer="return=minimal",
+            )
+        raise
+
+
+def _workspace_file_response(frame: pd.DataFrame, filename: str) -> FileResponse:
+    raise RuntimeError("Gunakan cache file workspace untuk mengunduh dataset.")
+
+
 def json_number(value: Any) -> float | None:
     if pd.isna(value):
         return None
@@ -195,62 +396,56 @@ def health():
     return {"status": "ok", "service": "shariah-stock-risk-api"}
 
 
+@app.get("/api/workspace/current")
+def get_current_workspace(user: dict[str, Any] = Depends(require_supabase_user), authorization: str | None = Header(default=None)):
+    token = get_user_token(authorization)
+    workspace = get_user_workspace(user, token)
+    return {"id": workspace["id"], "name": workspace.get("name", "Workspace Utama")}
+
+
 @app.get("/api/data/active")
-def get_active_dataset():
-    try:
-        metadata = load_active_metadata()
-        frame = load_active_dataset()
-        return {
-            **metadata,
-            "rows": int(len(frame)),
-            "total_tickers": int(frame["ticker"].nunique()),
-            "active": True,
-        }
-    except (FileNotFoundError, KeyError, ValueError) as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+def get_active_dataset(user: dict[str, Any] = Depends(require_supabase_user), authorization: str | None = Header(default=None)):
+    token = get_user_token(authorization)
+    frame, metadata, _record, workspace = get_workspace_dataset_context(user, token)
+    return {**metadata, "rows": int(len(frame)), "total_tickers": int(frame["ticker"].nunique()), "active": True, "workspace_id": workspace["id"]}
 
 
 @app.get("/api/data/report")
-def get_active_report():
-    ensure_active_dataset()
-    if not ACTIVE_REPORT.is_file():
-        return {"message": "Belum ada laporan filter DES pada sesi ini."}
-    return json.loads(ACTIVE_REPORT.read_text(encoding="utf-8"))
+def get_active_report(user: dict[str, Any] = Depends(require_supabase_user), authorization: str | None = Header(default=None)):
+    token = get_user_token(authorization)
+    _frame, _metadata, record, _workspace = get_workspace_dataset_context(user, token)
+    return get_workspace_report(record, token)
 
 
 @app.get("/api/data/download")
-def download_active_dataset():
-    ensure_active_dataset()
-    return FileResponse(
-        ACTIVE_DATASET,
-        media_type="text/csv",
-        filename="active-stock-features.csv",
-    )
+def download_active_dataset(user: dict[str, Any] = Depends(require_supabase_user), authorization: str | None = Header(default=None)):
+    token = get_user_token(authorization)
+    frame, _metadata, record, workspace = get_workspace_dataset_context(user, token)
+    if record:
+        path = WORKSPACE_CACHE_DIR / workspace["id"] / f"{record['id']}.csv"
+    else:
+        path = DEFAULT_DATASET
+    return FileResponse(path, media_type="text/csv", filename="active-stock-features.csv")
 
 
 @app.get("/api/stocks")
-def get_stocks():
-    try:
-        frame = load_active_dataset()
-        tickers = sorted(frame["ticker"].dropna().astype(str).str.strip().str.upper().unique().tolist())
-        latest_date = pd.to_datetime(frame["date"], errors="coerce").max()
-        return {
-            "total_tickers": len(tickers),
-            "total_rows": int(len(frame)),
-            "latest_data_date": latest_date.strftime("%Y-%m-%d") if pd.notna(latest_date) else None,
-            "dataset": load_active_metadata(),
-            "tickers": tickers,
-        }
-    except (FileNotFoundError, KeyError) as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+def get_stocks(user: dict[str, Any] = Depends(require_supabase_user), authorization: str | None = Header(default=None)):
+    frame, metadata, _record, _workspace = get_workspace_dataset_context(user, get_user_token(authorization))
+    tickers = sorted(frame["ticker"].dropna().astype(str).str.strip().str.upper().unique().tolist())
+    latest_date = pd.to_datetime(frame["date"], errors="coerce").max()
+    return {
+        "total_tickers": len(tickers), "total_rows": int(len(frame)),
+        "latest_data_date": latest_date.strftime("%Y-%m-%d") if pd.notna(latest_date) else None,
+        "dataset": metadata, "tickers": tickers,
+    }
 
 
 @app.get("/api/stocks/{ticker}/history")
-def get_stock_history(ticker: str, limit: int = 180):
+def get_stock_history(ticker: str, limit: int = 180, user: dict[str, Any] = Depends(require_supabase_user), authorization: str | None = Header(default=None)):
     selected = ticker.strip().upper()
     if not re.fullmatch(r"[A-Z0-9]{2,6}", selected):
         raise HTTPException(status_code=400, detail="Format kode saham tidak valid.")
-    frame = load_active_dataset()
+    frame, _metadata, _record, _workspace = get_workspace_dataset_context(user, get_user_token(authorization))
     data = frame[frame["ticker"].astype(str).str.strip().str.upper() == selected].copy()
     if data.empty:
         raise HTTPException(status_code=404, detail=f"Kode saham {selected} tidak ditemukan dalam dataset aktif.")
@@ -288,8 +483,8 @@ def get_stock_history(ticker: str, limit: int = 180):
 
 
 @app.get("/api/market/overview")
-def get_market_overview():
-    frame = load_active_dataset()
+def get_market_overview(user: dict[str, Any] = Depends(require_supabase_user), authorization: str | None = Header(default=None)):
+    frame, _metadata, _record, _workspace = get_workspace_dataset_context(user, get_user_token(authorization))
     data = frame.copy()
     data["date"] = pd.to_datetime(data["date"], errors="coerce")
     data["ticker"] = data["ticker"].astype(str).str.strip().str.upper()
@@ -343,6 +538,8 @@ def get_model_metrics():
 async def predict_stock(
     ticker: str = Form(..., description="Kode saham, misalnya BBCA atau TLKM"),
     stock_csv: UploadFile | None = File(default=None, description="CSV opsional untuk analisis sekali pakai."),
+    user: dict[str, Any] = Depends(require_supabase_user),
+    authorization: str | None = Header(default=None),
 ):
     selected_ticker = ticker.strip().upper()
     if not selected_ticker:
@@ -357,12 +554,12 @@ async def predict_stock(
             frame = pd.read_csv(BytesIO(content))
             source = "uploaded_csv_one_time"
         else:
-            frame = load_active_dataset()
-            source = "active_dataset"
+            frame, active_metadata, _record, _workspace = get_workspace_dataset_context(user, get_user_token(authorization))
+            source = "workspace_active_dataset"
         artifacts = load_artifacts()
         result = predict_ticker(frame, selected_ticker, artifacts)
         result["data_source"] = source
-        result["dataset"] = load_active_metadata() if source == "active_dataset" else {"dataset_name": stock_csv.filename}
+        result["dataset"] = active_metadata if source == "workspace_active_dataset" else {"dataset_name": stock_csv.filename}
         return result
     except HTTPException:
         raise
@@ -377,6 +574,8 @@ async def filter_uploaded_data(
     stock_csv: UploadFile = File(..., description="Dataset saham mentah berformat CSV"),
     des_excel: UploadFile = File(..., description="Dokumen DES OJK berformat XLSX/XLS"),
     des_period: str = Form(..., description="Label periode dokumen DES"),
+    user: dict[str, Any] = Depends(require_supabase_user),
+    authorization: str | None = Header(default=None),
 ):
     if not stock_csv.filename or Path(stock_csv.filename).suffix.lower() != ".csv":
         raise HTTPException(status_code=400, detail="Dataset saham harus berformat .csv.")
@@ -385,6 +584,12 @@ async def filter_uploaded_data(
     if not des_period.strip():
         raise HTTPException(status_code=400, detail="Label periode DES tidak boleh kosong.")
 
+    raw_stock_bytes = await stock_csv.read()
+    des_bytes = await des_excel.read()
+    if len(raw_stock_bytes) > MAX_UPLOAD_BYTES or len(des_bytes) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="Ukuran setiap file maksimal 50 MB.")
+    if not raw_stock_bytes or not des_bytes:
+        raise HTTPException(status_code=400, detail="Salah satu file yang diunggah kosong.")
     prefix = safe_filename(des_period)
     with tempfile.TemporaryDirectory(prefix="des_filter_") as temp:
         root = Path(temp)
@@ -392,8 +597,8 @@ async def filter_uploaded_data(
         input_des = root / f"uploaded-des{Path(des_excel.filename).suffix.lower()}"
         output_dir = root / "processed"
         report_dir = root / "reports"
-        input_csv.write_bytes(await stock_csv.read())
-        input_des.write_bytes(await des_excel.read())
+        input_csv.write_bytes(raw_stock_bytes)
+        input_des.write_bytes(des_bytes)
         if input_csv.stat().st_size == 0 or input_des.stat().st_size == 0:
             raise HTTPException(status_code=400, detail="Salah satu file yang diunggah kosong.")
         try:
@@ -431,11 +636,20 @@ async def filter_uploaded_data(
                 "note": "Dataset ini menjadi sumber aktif untuk daftar saham, grafik, dan prediksi dashboard. Model tetap memakai bobot hasil training yang tersedia; unggah data tidak melatih ulang model.",
                 "historical_membership_warning": report["historical_membership_warning"],
             }
-            activate_dataset(filtered_path, metadata, report)
+            stored = store_workspace_dataset(
+                user=user,
+                token=get_user_token(authorization),
+                filtered_path=filtered_path,
+                raw_stock=raw_stock_bytes,
+                des_file=des_bytes,
+                des_extension=Path(des_excel.filename).suffix.lower(),
+                metadata=metadata,
+                report=report,
+            )
             return {
                 "success": True,
-                "message": "Dataset berhasil difilter dan langsung diaktifkan pada dashboard.",
-                "dataset": metadata,
+                "message": "Dataset berhasil disimpan pada workspace akun ini dan diaktifkan.",
+                "dataset": {**metadata, **stored},
                 "filter_report": report,
                 "download_url": "/api/data/download",
             }
