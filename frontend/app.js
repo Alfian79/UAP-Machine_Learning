@@ -520,3 +520,185 @@ $("filter-form").addEventListener("submit", processFilter);
 const requestedPage = window.location.hash.replace("#", "");
 navigate(PAGE_COPY[requestedPage] ? requestedPage : "overview");
 initializeDashboard();
+
+
+/* Synthetic candle animation for visual atmosphere only; never represents IHSG or a ticker. */
+(function initAmbientCandles() {
+  const canvas = document.getElementById("market-candle-ambient");
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let width = 0;
+  let height = 0;
+  let frameId = 0;
+  let lastTime = 0;
+  const phaseDuration = 6200;
+  const pauseDuration = 650;
+  const candleCount = 34;
+
+  function resize() {
+    const rect = canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    width = Math.max(1, rect.width);
+    height = Math.max(1, rect.height);
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function makeCandles(direction) {
+    let close = height * (direction === "up" ? .68 : .27);
+    const step = height * .009;
+    return Array.from({ length: candleCount }, (_, index) => {
+      const wave = Math.sin(index * 1.73) * height * .025;
+      const drift = (direction === "up" ? -1 : 1) * step * (0.75 + (index % 5) * .22);
+      const open = close + (Math.sin(index * 2.31) * height * .025);
+      close = Math.max(height * .12, Math.min(height * .86, close + drift + wave * .16));
+      const high = Math.min(open, close) - height * (.018 + (index % 4) * .006);
+      const low = Math.max(open, close) + height * (.018 + (index % 3) * .007);
+      return { x: index, open, close, high, low };
+    });
+  }
+
+  let candles = [];
+  let phase = "down";
+  let phaseStarted = 0;
+  let cycleStarted = 0;
+  let phaseIndex = 0;
+  function resetPhase(now) {
+    phase = phaseIndex % 2 === 0 ? "down" : "up";
+    candles = makeCandles(phase);
+    phaseStarted = now;
+    phaseIndex += 1;
+  }
+
+  function drawArrow(x, y, color, direction) {
+    ctx.save();
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 22;
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    if (direction === "down") {
+      ctx.moveTo(x, y - 24); ctx.lineTo(x, y + 12);
+      ctx.moveTo(x - 8, y + 3); ctx.lineTo(x, y + 12); ctx.lineTo(x + 8, y + 3);
+    } else {
+      ctx.moveTo(x, y + 24); ctx.lineTo(x, y - 12);
+      ctx.moveTo(x - 8, y - 3); ctx.lineTo(x, y - 12); ctx.lineTo(x + 8, y - 3);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function draw(now) {
+    if (!width || !height) resize();
+    ctx.clearRect(0, 0, width, height);
+    const elapsed = now - phaseStarted;
+    const progress = reducedMotion ? 1 : Math.min(1, elapsed / phaseDuration);
+    const visible = Math.max(1, Math.ceil(progress * candleCount));
+    const color = phase === "down" ? "#ff405b" : "#35e39a";
+    const glow = phase === "down" ? "rgba(255,45,78,.55)" : "rgba(42,239,158,.55)";
+    const left = width * .035;
+    const usable = width * .93;
+    const spacing = usable / candleCount;
+    const candleWidth = Math.max(3, Math.min(10, spacing * .48));
+    const points = [];
+
+    // Very subtle horizontal guide lines.
+    ctx.save();
+    ctx.strokeStyle = "rgba(160,185,205,.055)";
+    ctx.lineWidth = 1;
+    for (let row = 1; row < 5; row++) {
+      const y = height * row / 5;
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke();
+    }
+    ctx.restore();
+
+    for (let i = 0; i < visible; i++) {
+      const candle = candles[i];
+      const x = left + i * spacing + spacing / 2;
+      const reveal = Math.min(1, Math.max(0, progress * candleCount - i));
+      const yOffset = (1 - reveal) * (phase === "down" ? -height * .08 : height * .08);
+      const open = candle.open + yOffset;
+      const close = candle.close + yOffset;
+      const high = candle.high + yOffset;
+      const low = candle.low + yOffset;
+      points.push({ x, y: close });
+
+      ctx.save();
+      ctx.shadowColor = glow;
+      ctx.shadowBlur = i === visible - 1 ? 24 : 11;
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.globalAlpha = .78 + reveal * .22;
+      ctx.lineWidth = Math.max(1.2, candleWidth * .22);
+      ctx.beginPath(); ctx.moveTo(x, high); ctx.lineTo(x, low); ctx.stroke();
+      const bodyTop = Math.min(open, close);
+      const bodyHeight = Math.max(3, Math.abs(close - open));
+      ctx.fillRect(x - candleWidth / 2, bodyTop, candleWidth, bodyHeight);
+      ctx.restore();
+    }
+
+    if (points.length > 1) {
+      ctx.save();
+      ctx.beginPath();
+      points.forEach((point, index) => index ? ctx.lineTo(point.x, point.y) : ctx.moveTo(point.x, point.y));
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.shadowColor = glow;
+      ctx.shadowBlur = 15;
+      ctx.globalAlpha = .9;
+      ctx.stroke();
+      ctx.restore();
+
+      const tip = points[points.length - 1];
+      const pulse = .65 + Math.sin(now / 170) * .25;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(tip.x, tip.y, 4 + pulse * 3, 0, Math.PI * 2);
+      ctx.fillStyle = "#fff";
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 24;
+      ctx.globalAlpha = pulse;
+      ctx.fill();
+      ctx.restore();
+
+      if (progress > .88) {
+        const arrowY = phase === "down" ? Math.min(height * .88, tip.y + 42) : Math.max(height * .12, tip.y - 42);
+        drawArrow(tip.x, arrowY, color, phase);
+      }
+    }
+
+    // A soft scanning flare follows the newest candle from left to right.
+    if (!reducedMotion && points.length) {
+      const tip = points[points.length - 1];
+      const beam = ctx.createLinearGradient(tip.x - 70, 0, tip.x + 16, 0);
+      beam.addColorStop(0, "rgba(255,255,255,0)");
+      beam.addColorStop(.8, glow);
+      beam.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = beam;
+      ctx.globalAlpha = .28;
+      ctx.fillRect(tip.x - 70, 0, 86, height);
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  function animate(now) {
+    if (!phaseStarted) resetPhase(now);
+    if (!reducedMotion && now - phaseStarted > phaseDuration + pauseDuration) resetPhase(now);
+    draw(now);
+    if (!reducedMotion) frameId = window.requestAnimationFrame(animate);
+  }
+
+  resize();
+  window.addEventListener("resize", resize, { passive: true });
+  if (reducedMotion) {
+    resetPhase(0);
+    draw(0);
+  } else {
+    frameId = window.requestAnimationFrame(animate);
+  }
+})();
