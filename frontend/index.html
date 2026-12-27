@@ -6,11 +6,12 @@
   <meta name="theme-color" content="#0a101b">
   <meta name="description" content="Shariah Stock Analytics — analisis historis dan estimasi risiko volatilitas saham Indonesia.">
   <title>EquityLens — Shariah Stock Intelligence</title>
+  <link rel="icon" type="image/svg+xml" href="/static/logo.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://rsms.me/inter/inter.css">
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/style.css?v=20261228b">
+  <link rel="stylesheet" href="/static/style.css?v=20261228c">
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body>
@@ -22,8 +23,8 @@
 <div id="auth-gate" class="auth-gate">
   <section class="auth-card" aria-labelledby="auth-title">
     <a class="brand auth-brand" href="#" aria-label="EquityLens">
-      <span class="brand-mark"><svg viewBox="0 0 44 44" aria-hidden="true"><path d="M7 31.5 16.2 22l6.2 5.7L36.5 12" fill="none" stroke="#071812" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M26.5 12h10v10" fill="none" stroke="#071812" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="7.5" cy="31.5" r="3" fill="#071812"/></svg></span>
-      <span class="brand-copy"><strong>equity<span>lens</span></strong><small>SHARIAH STOCK INTELLIGENCE</small></span>
+      <img class="brand-logo" src="/static/logo.svg" alt="" width="40" height="40">
+      <span class="brand-copy"><strong>Equity<span>Lens</span></strong><small>SHARIAH STOCK INTELLIGENCE</small></span>
     </a>
     <div class="auth-overline">SECURE ACCESS · EQUITY RESEARCH</div>
     <h1 id="auth-title">Selamat datang kembali</h1>
@@ -47,13 +48,15 @@
     <button id="profile-close" class="profile-close" type="button" aria-label="Tutup">×</button>
     <div class="auth-overline">ACCOUNT SETTINGS</div><h2 id="profile-title">Profil pengguna</h2>
     <p class="profile-description">Kelola identitas yang ditampilkan pada akun EquityLens.</p>
-    <div class="profile-avatar-row"><span id="profile-avatar-preview" class="account-avatar profile-avatar-preview">U</span><span>Foto Google akan dipakai jika akun Google sudah terhubung. Anda juga dapat mengunggah foto sendiri.</span></div>
-    <div class="profile-avatar-upload">
-      <label for="profile-avatar-file">Foto profil (PNG, JPG, atau WEBP · maks. 2 MB)</label>
-      <input id="profile-avatar-file" type="file" accept="image/png,image/jpeg,image/webp">
-      <button id="profile-avatar-upload" type="button">Unggah foto profil</button>
-    </div>
     <form id="profile-form" class="auth-form">
+      <div class="profile-avatar-row">
+        <span id="profile-avatar-preview" class="account-avatar profile-avatar-preview">U</span>
+        <div>
+          <label for="profile-avatar-file" class="file-button">Pilih foto</label>
+          <input id="profile-avatar-file" class="visually-hidden" type="file" accept="image/png,image/jpeg,image/webp">
+          <small id="profile-file-note">PNG, JPG, atau WEBP · maks. 2 MB</small>
+        </div>
+      </div>
       <label for="profile-display-name">Nama tampilan</label><input id="profile-display-name" type="text" maxlength="80" required>
       <label for="profile-email">Alamat email</label><input id="profile-email" type="email" readonly>
       <button id="profile-save" class="auth-submit" type="submit">Simpan perubahan <span>→</span></button>
@@ -66,8 +69,8 @@
   <div class="app-topnav">
     <div class="topnav-main">
       <a class="brand topnav-brand" href="#overview" aria-label="EquityLens beranda">
-        <span class="brand-mark"><svg viewBox="0 0 44 44" aria-hidden="true"><path d="M7 31.5 16.2 22l6.2 5.7L36.5 12" fill="none" stroke="#071812" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M26.5 12h10v10" fill="none" stroke="#071812" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="7.5" cy="31.5" r="3" fill="#071812"/></svg></span>
-        <span class="brand-copy"><strong>equity<span>lens</span></strong><small>SHARIAH STOCK INTELLIGENCE</small></span>
+        <img class="brand-logo" src="/static/logo.svg" alt="" width="40" height="40">
+        <span class="brand-copy"><strong>Equity<span>Lens</span></strong><small>SHARIAH STOCK INTELLIGENCE</small></span>
       </a>
       <div class="topnav-actions">
         <div class="topnav-connection"><i></i><span id="api-status">Menghubungkan API</span></div>
@@ -177,8 +180,8 @@
             <div class="forecast-interpretation" id="forecast-interpretation">Jalankan analisis untuk melihat interpretasi hasil model.</div>
           </article>
         </div>
-        <article class="panel"><div class="panel-heading"><div><div class="panel-kicker">EXPLAINABLE AI</div><h3>Fitur paling berpengaruh</h3><p>Perubahan prediksi saat satu fitur diganti nilai rata-rata training (occlusion). Positif berarti fitur itu menaikkan estimasi volatilitas.</p></div></div>
-          <div class="stock-bottom-grid"><div><div class="panel-kicker">LSTM</div><div class="indicator-list" id="lstm-importance"></div></div><div><div class="panel-kicker">GRU</div><div class="indicator-list" id="gru-importance"></div></div></div></article>
+        <article class="panel xai-panel"><div class="panel-heading"><div><div class="panel-kicker">PENJELASAN PREDIKSI (EXPLAINABLE AI)</div><h3>Faktor yang paling memengaruhi prediksi</h3><p>Lima fitur dengan pengaruh terbesar. Tanda + berarti menaikkan estimasi volatilitas, tanda − berarti menurunkannya.</p></div></div>
+          <div class="xai-grid"><div><h4>Model LSTM</h4><div class="indicator-list" id="lstm-importance"></div></div><div><h4>Model GRU</h4><div class="indicator-list" id="gru-importance"></div></div></div></article>
         <div class="insight-banner warning-banner"><span class="insight-mark">!</span><div><strong>Batasan prediksi</strong><p>Model menggunakan bobot training yang tersedia dan data historis 30 hari valid untuk memperkirakan volatilitas 5 hari bursa berikutnya. Mengganti dataset tidak otomatis melatih ulang model. Hasil bukan rekomendasi investasi.</p></div></div>
       </div>
     </section>
@@ -229,6 +232,6 @@
   </main>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
-<script src="/static/app.js?v=20261228b"></script>
+<script src="/static/app.js?v=20261228c"></script>
 </body>
 </html>

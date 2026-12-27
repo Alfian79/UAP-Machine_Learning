@@ -420,6 +420,15 @@ function renderHistoryCharts(history) {
   });
 }
 
+const FEATURE_LABELS = {
+  ret_1d: "Return 1 hari", ret_5d: "Return 5 hari", ret_20d: "Return 20 hari",
+  vol_20d: "Volatilitas 20 hari", rsi_14: "RSI 14 hari", drawdown: "Drawdown",
+  beta_60d: "Beta 60 hari", corr_60d: "Korelasi IHSG 60 hari", rel_strength_20d: "Kekuatan relatif 20 hari",
+  close_sma20_ratio: "Harga terhadap SMA 20", close_sma50_ratio: "Harga terhadap SMA 50",
+  close_sma200_ratio: "Harga terhadap SMA 200", log_volume: "Volume transaksi",
+  log_avg_value_20d: "Rata-rata nilai transaksi 20 hari"
+};
+
 function renderImportance(importance) {
   ["lstm", "gru"].forEach(name => {
     const list = $(name + "-importance");
@@ -428,8 +437,9 @@ function renderImportance(importance) {
       const row = document.createElement("div");
       const label = document.createElement("span");
       const value = document.createElement("strong");
-      label.textContent = item.feature;
-      value.textContent = (item.effect >= 0 ? "+" : "") + item.effect.toFixed(4);
+      label.textContent = FEATURE_LABELS[item.feature] || item.feature;
+      // Satuan poin persentase agar sama dengan angka prediksi.
+      value.textContent = (item.effect >= 0 ? "+" : "−") + Math.abs(item.effect * 100).toFixed(2) + " poin";
       row.append(label, value);
       list.appendChild(row);
     });
@@ -741,66 +751,58 @@ $("open-profile").addEventListener("click", () => {
   applyAvatar($("profile-avatar-preview"), $("profile-display-name").value, authUser, userProfile);
   $("profile-message").textContent = "";
   $("profile-message").className = "auth-message";
+  $("profile-avatar-file").value = "";
+  $("profile-file-note").textContent = "PNG, JPG, atau WEBP · maks. 2 MB";
   $("profile-modal").classList.remove("hidden");
   $("profile-modal").style.display = "grid";
   $("profile-display-name").focus();
 });
 $("profile-close").addEventListener("click", () => { $("profile-modal").classList.add("hidden"); $("profile-modal").style.display = "none"; });
 $("profile-modal").addEventListener("click", event => { if (event.target === $("profile-modal")) { $("profile-modal").classList.add("hidden"); $("profile-modal").style.display = "none"; } });
-$("profile-avatar-upload").addEventListener("click", async () => {
-  const button = $("profile-avatar-upload");
-  const file = $("profile-avatar-file").files?.[0];
-  if (!authUser?.id || !supabaseClient) {
-    $("profile-message").textContent = "Sesi login tidak ditemukan. Silakan masuk kembali.";
-    $("profile-message").className = "auth-message error";
+const AVATAR_TYPES = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+
+function showProfileMessage(text, type) {
+  $("profile-message").textContent = text;
+  $("profile-message").className = "auth-message " + type;
+}
+
+// Memilih foto hanya menampilkan pratinjau; unggah dilakukan saat tombol Simpan ditekan.
+$("profile-avatar-file").addEventListener("change", () => {
+  const input = $("profile-avatar-file");
+  const file = input.files?.[0];
+  if (!file) return;
+  if (!AVATAR_TYPES[file.type] || file.size > 2 * 1024 * 1024) {
+    input.value = "";
+    showProfileMessage("Foto harus JPG, PNG, atau WEBP dengan ukuran maksimal 2 MB.", "error");
     return;
   }
-  if (!file) {
-    $("profile-message").textContent = "Pilih file foto terlebih dahulu.";
-    $("profile-message").className = "auth-message error";
-    return;
-  }
-  const allowed = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
-  if (!allowed[file.type]) {
-    $("profile-message").textContent = "Format foto harus JPG, PNG, atau WEBP.";
-    $("profile-message").className = "auth-message error";
-    return;
-  }
-  if (file.size > 2 * 1024 * 1024) {
-    $("profile-message").textContent = "Ukuran foto maksimal 2 MB.";
-    $("profile-message").className = "auth-message error";
-    return;
-  }
-  button.disabled = true;
-  button.textContent = "Mengunggah…";
-  try {
-    const path = `${authUser.id}/profile.${allowed[file.type]}`;
-    const { error: uploadError } = await supabaseClient.storage
-      .from("equitylens-avatars")
-      .upload(path, file, { contentType: file.type, cacheControl: "3600", upsert: true });
-    if (uploadError) throw uploadError;
-    const { data: publicData } = supabaseClient.storage.from("equitylens-avatars").getPublicUrl(path);
-    const avatarUrl = publicData.publicUrl + "?v=" + Date.now();
-    const { data: savedProfile, error: saveError } = await supabaseClient.from("profiles")
-      .update({ avatar_url: avatarUrl, updated_at: new Date().toISOString() })
-      .eq("id", authUser.id)
-      .select("id,display_name,avatar_url,created_at,updated_at")
-      .maybeSingle();
-    if (saveError) throw saveError;
-    if (!savedProfile) throw new Error("Foto terunggah, tetapi data profil tidak ditemukan. Muat ulang lalu coba kembali.");
-    userProfile = savedProfile;
-    renderAccount(userProfile, authUser);
-    $("profile-message").textContent = "Foto profil berhasil diperbarui.";
-    $("profile-message").className = "auth-message success";
-    $("profile-avatar-file").value = "";
-  } catch (error) {
-    $("profile-message").textContent = "Gagal mengunggah foto: " + error.message;
-    $("profile-message").className = "auth-message error";
-  } finally {
-    button.disabled = false;
-    button.textContent = "Unggah foto profil";
-  }
+  const photo = document.createElement("img");
+  photo.className = "avatar-photo";
+  photo.alt = "Pratinjau foto profil";
+  photo.src = URL.createObjectURL(file);
+  $("profile-avatar-preview").replaceChildren(photo);
+  $("profile-avatar-preview").classList.add("has-photo");
+  $("profile-file-note").textContent = file.name;
+  showProfileMessage("Foto siap diunggah. Tekan Simpan perubahan.", "");
 });
+
+async function uploadAvatar(file) {
+  const path = `${authUser.id}/profile.${AVATAR_TYPES[file.type]}`;
+  const bucket = supabaseClient.storage.from("equitylens-avatars");
+  const { error } = await bucket.upload(path, file, { contentType: file.type, cacheControl: "3600", upsert: true });
+  if (error) throw new Error("Gagal mengunggah foto: " + error.message);
+  const avatarUrl = bucket.getPublicUrl(path).data.publicUrl + "?v=" + Date.now();
+  const { data: saved, error: saveError } = await supabaseClient.from("profiles")
+    .update({ avatar_url: avatarUrl, updated_at: new Date().toISOString() })
+    .eq("id", authUser.id)
+    .select("id,display_name,avatar_url,created_at,updated_at")
+    .maybeSingle();
+  if (saveError) throw new Error("Foto terunggah, tetapi profil gagal diperbarui: " + saveError.message);
+  if (!saved) throw new Error("Data profil tidak ditemukan. Muat ulang lalu coba kembali.");
+  userProfile = saved;
+  $("profile-avatar-file").value = "";
+  $("profile-file-note").textContent = "PNG, JPG, atau WEBP · maks. 2 MB";
+}
 
 $("profile-form").addEventListener("submit", async event => {
   event.preventDefault();
@@ -811,6 +813,8 @@ $("profile-form").addEventListener("submit", async event => {
     if (!authUser?.id) throw new Error("Sesi akun tidak ditemukan. Silakan login kembali.");
     const display_name = $("profile-display-name").value.trim();
     if (display_name.length < 2) throw new Error("Nama tampilan minimal 2 karakter.");
+    const photoFile = $("profile-avatar-file").files?.[0];
+    if (photoFile) await uploadAvatar(photoFile);
     // Simpan nama pada metadata Auth agar tetap tersimpan meskipun baris profiles belum dibuat.
     const { data: authResult, error: authError } = await supabaseClient.auth.updateUser({
       data: { ...(authUser.user_metadata || {}), full_name: display_name }
@@ -827,7 +831,7 @@ $("profile-form").addEventListener("submit", async event => {
     if (profileError) console.warn("Metadata Auth tersimpan; sinkronisasi profiles dilewati:", profileError.message);
     userProfile = profileRow || { ...(userProfile || {}), id: authUser.id, display_name, avatar_url: getAvatarUrl(authUser, userProfile) };
     renderAccount(userProfile, authUser);
-    $("profile-message").textContent = "Nama profil berhasil disimpan.";
+    $("profile-message").textContent = "Perubahan profil berhasil disimpan.";
     $("profile-message").className = "auth-message success";
   } catch (error) {
     $("profile-message").textContent = error.message;
