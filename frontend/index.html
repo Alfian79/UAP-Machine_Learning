@@ -14,6 +14,27 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body>
+<!-- Decorative illustration only: synthetic market-like motion, not live price data. -->
+<div class="market-ambient-chart" aria-hidden="true">
+  <svg viewBox="0 0 1440 560" preserveAspectRatio="none">
+    <defs>
+      <linearGradient id="ambientGreenFade" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#54e0a5" stop-opacity=".34"/>
+        <stop offset="100%" stop-color="#54e0a5" stop-opacity="0"/>
+      </linearGradient>
+      <linearGradient id="ambientRedFade" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#ff6477" stop-opacity=".28"/>
+        <stop offset="100%" stop-color="#ff6477" stop-opacity="0"/>
+      </linearGradient>
+    </defs>
+    <path class="ambient-area ambient-area-green" d="M0 420 L90 390 170 405 260 330 350 350 440 290 530 315 620 250 710 270 800 190 890 215 980 150 1070 172 1160 105 1250 130 1350 55 1440 78 V560 H0 Z"/>
+    <path class="ambient-area ambient-area-red" d="M0 105 L90 130 170 95 260 175 350 150 440 225 530 195 620 280 710 255 800 335 890 310 980 390 1070 360 1160 435 1250 410 1350 490 1440 465 V560 H0 Z"/>
+    <path class="ambient-line ambient-line-green" d="M0 420 L90 390 170 405 260 330 350 350 440 290 530 315 620 250 710 270 800 190 890 215 980 150 1070 172 1160 105 1250 130 1350 55 1440 78"/>
+    <path class="ambient-line ambient-line-red" d="M0 105 L90 130 170 95 260 175 350 150 440 225 530 195 620 280 710 255 800 335 890 310 980 390 1070 360 1160 435 1250 410 1350 490 1440 465"/>
+    <path class="ambient-flash ambient-flash-green" d="M0 420 L90 390 170 405 260 330 350 350 440 290 530 315 620 250 710 270 800 190 890 215 980 150 1070 172 1160 105 1250 130 1350 55 1440 78"/>
+    <path class="ambient-flash ambient-flash-red" d="M0 105 L90 130 170 95 260 175 350 150 440 225 530 195 620 280 710 255 800 335 890 310 980 390 1070 360 1160 435 1250 410 1350 490 1440 465"/>
+  </svg>
+</div>
 <div class="app-shell">
   <div class="app-topnav">
     <div class="topnav-main">
