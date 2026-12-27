@@ -249,7 +249,7 @@ def _upload_storage_object(path: str, content: bytes, mime: str, token: str) -> 
     safe_path = quote(path, safe="/")
     supabase_user_request(
         f"/storage/v1/object/{STORAGE_BUCKET}/{safe_path}", token,
-        method="POST", body=content, content_type=mime, prefer="resolution=overwrite",
+        method="POST", body=content, content_type=mime,
     )
 
 
@@ -323,12 +323,6 @@ def store_workspace_dataset(
     _upload_storage_object(des_object, des_file, des_mime, token)
     _upload_storage_object(report_object, json.dumps(report, ensure_ascii=False).encode("utf-8"), "application/json", token)
 
-    previous = _workspace_record(workspace["id"], token)
-    if previous:
-        supabase_user_request(
-            f"/rest/v1/workspace_datasets?id=eq.{quote(previous['id'])}",
-            token, method="PATCH", payload={"is_active": False}, prefer="return=minimal",
-        )
     record_metadata = {
         **metadata,
         "raw_stock_object_path": raw_object,
@@ -336,28 +330,24 @@ def store_workspace_dataset(
         "source_stock_file": metadata.get("source_stock_file"),
         "source_des_file": metadata.get("source_des_file"),
     }
-    try:
-        inserted = supabase_user_request(
-            "/rest/v1/workspace_datasets", token, method="POST",
-            payload={
-                "id": dataset_id, "workspace_id": workspace["id"], "uploaded_by": user["id"],
-                "dataset_name": metadata["dataset_name"], "des_period_label": metadata["des_period_label"],
-                "stock_object_path": filtered_object, "des_object_path": des_object, "is_active": True,
-                "row_count": metadata["rows"], "ticker_count": metadata["total_tickers"],
-                "latest_data_date": metadata["latest_data_date"], "metadata": record_metadata,
-            },
-            prefer="return=representation",
-        ) or []
-        if not inserted:
-            raise HTTPException(status_code=500, detail="Metadata dataset tidak berhasil disimpan.")
-        return {**record_metadata, "dataset_id": dataset_id, "workspace_id": workspace["id"]}
-    except Exception:
-        if previous:
-            supabase_user_request(
-                f"/rest/v1/workspace_datasets?id=eq.{quote(previous['id'])}",
-                token, method="PATCH", payload={"is_active": True}, prefer="return=minimal",
-            )
-        raise
+    # A single Postgres RPC switches the active pointer transactionally.
+    supabase_user_request(
+        "/rest/v1/rpc/activate_workspace_dataset", token, method="POST",
+        payload={
+            "p_workspace_id": workspace["id"],
+            "p_dataset_id": dataset_id,
+            "p_uploaded_by": user["id"],
+            "p_dataset_name": metadata["dataset_name"],
+            "p_des_period_label": metadata["des_period_label"],
+            "p_stock_object_path": filtered_object,
+            "p_des_object_path": des_object,
+            "p_row_count": metadata["rows"],
+            "p_ticker_count": metadata["total_tickers"],
+            "p_latest_data_date": metadata["latest_data_date"],
+            "p_metadata": record_metadata,
+        },
+    )
+    return {**record_metadata, "dataset_id": dataset_id, "workspace_id": workspace["id"]}
 
 
 def _workspace_file_response(frame: pd.DataFrame, filename: str) -> FileResponse:
