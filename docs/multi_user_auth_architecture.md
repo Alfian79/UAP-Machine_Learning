@@ -18,7 +18,7 @@
 5. FastAPI memverifikasi token dan mengambil user ID dari identitas terverifikasi; jangan pernah menerima user_id dari body sebagai bukti identitas.
 6. Semua operasi workspace memeriksa membership dan role.
 7. Upload CSV + workbook DES disimpan di Storage privat dengan scope workspace. Hasil filter menjadi versi dataset aktif untuk workspace itu saja.
-8. Saat pengguna berpindah workspace, API mengambil dataset aktif dari workspace yang dipilih.
+8. Pada tahap ini setiap akun memiliki satu workspace pribadi; API mengambil dataset aktif workspace tersebut. UI pemilih workspace sengaja tidak ditampilkan sampai pengelolaan beberapa workspace tersedia.
 
 ## Model izin
 
@@ -54,9 +54,18 @@ File CSV/XLSX tidak disimpan sebagai kolom database; file disimpan pada private 
 
 Salin `.env.example` menjadi `.env` di komputer lokal. Jangan commit file `.env`.
 
-## Batasan tahap ini
+## Status implementasi
 
-Migration dan rancangan ini adalah fondasi database, belum mengaktifkan login di aplikasi. Implementasi UI login, callback OAuth, dependency verifikasi JWT FastAPI, Storage privat, dan pemisahan semua endpoint berdasarkan workspace dilakukan setelah proyek Supabase dibuat dan konfigurasi URL/key tersedia. Dataset model training tetap artefak bersama yang read-only; dataset pengguna tidak otomatis melatih ulang LSTM/GRU.
+- Supabase Auth digunakan untuk login email/password dan Google OAuth.
+- FastAPI memverifikasi access token Supabase pada endpoint data pengguna.
+- Semua endpoint dataset mengambil workspace pengguna dari token terverifikasi; tidak ada lagi satu file `ACTIVE_DATASET` global yang dipakai semua akun.
+- Dataset unggahan, file sumber CSV, workbook DES, dan laporan disimpan pada bucket Storage privat `equitylens-workspaces` dengan prefix workspace ID.
+- Metadata dan penanda dataset aktif disimpan pada `workspace_datasets`; pergantian dataset aktif dilakukan melalui fungsi Postgres transaksional `public.activate_workspace_dataset`.
+- RLS pada tabel dan Storage membatasi akses berdasarkan membership dan role workspace.
+- Dataset baseline proyek tetap bersama dan read-only sebagai fallback jika workspace belum memiliki unggahan.
+- Cache file lokal berada pada `data/workspace-cache/<workspace_id>/` dan hanya dibaca setelah workspace diverifikasi.
+
+Setiap akun saat ini memiliki satu workspace pribadi. UI pemilih workspace dihilangkan agar tidak menampilkan fungsi pergantian workspace yang belum didukung. Dataset model training tetap artefak bersama yang read-only; unggahan dataset tidak otomatis melatih ulang LSTM/GRU.
 
 ## Checklist setup provider
 
