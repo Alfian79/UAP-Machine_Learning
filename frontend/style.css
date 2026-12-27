@@ -498,3 +498,6 @@ footer b { color: #72dfb7; padding: 0 5px; }
   .model-highlight.caution-highlight .model-name { font-size: 17px; }
   footer { font-size: 9px; gap: 7px; }
 }
+
+.profile-mark { display: grid; place-items: center; }
+.profile-mark svg { width: 25px; height: 25px; fill: none; stroke: #9ce8ca; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
