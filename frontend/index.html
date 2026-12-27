@@ -74,6 +74,42 @@
         <span class="date-chip" id="overview-date">DATA AS OF —</span>
       </div>
 
+      <article class="panel ihsg-panel">
+        <div class="panel-heading">
+          <div><div class="panel-kicker">INDONESIA MARKET INDEX</div><h3>Pergerakan IHSG</h3><p>Grafik indeks pasar Indonesia dari TradingView. Candle hijau dan merah mengikuti pergerakan pasar yang ditampilkan penyedia data.</p></div>
+          <span class="panel-tag">IDX · COMPOSITE</span>
+        </div>
+        <div class="ihsg-chart-frame">
+          <div class="tradingview-widget-container">
+            <div class="tradingview-widget-container__widget"></div>
+            <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js" async>
+            {
+              "allow_symbol_change": false,
+              "calendar": false,
+              "details": false,
+              "hide_side_toolbar": true,
+              "hide_top_toolbar": false,
+              "hide_legend": false,
+              "hide_volume": true,
+              "interval": "D",
+              "locale": "id",
+              "save_image": false,
+              "style": "1",
+              "symbol": "IDX:COMPOSITE",
+              "theme": "dark",
+              "timezone": "Asia/Jakarta",
+              "backgroundColor": "rgba(8,16,26,1)",
+              "gridColor": "rgba(148,163,184,0.08)",
+              "withdateranges": true,
+              "range": "6M",
+              "autosize": true
+            }
+            </script>
+          </div>
+        </div>
+        <p class="ihsg-credit">Grafik dan data pasar disediakan oleh <a href="https://www.tradingview.com/symbols/IDX-COMPOSITE/" target="_blank" rel="noopener noreferrer">TradingView · IDX Composite</a>.</p>
+      </article>
+
       <div class="stats-grid">
         <article class="stat-card accent-card"><div class="stat-top"><span>SAHAM DALAM UNIVERSE</span><span class="stat-glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18M5 7V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v2M5 7v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7"/><path d="M9 12h6M9 16h6"/></svg></span></div><div class="stat-value" id="total-stocks">—</div><div class="stat-foot">Ticker unik pada dataset aktif</div></article>
         <article class="stat-card"><div class="stat-top"><span>OBSERVASI HISTORIS</span><span class="stat-glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M8 16V9M13 16V5M18 16v-4"/></svg></span></div><div class="stat-value" id="total-rows">—</div><div class="stat-foot">Baris data seluruh ticker</div></article>
