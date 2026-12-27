@@ -868,3 +868,103 @@ input[type="text"], select { font-size: 14px; min-height: 48px; }
 .app-shell,.app-topnav,.main-content{position:relative;z-index:1}
 @media(max-width:760px){.market-ambient-chart{opacity:.66!important}}
 @media(prefers-reduced-motion:reduce){.market-ambient-chart{opacity:.3!important}}
+
+
+/* Readability pass: keep the cinematic background, give dashboard content a solid visual foreground. */
+:root {
+  --text: #f7fbff;
+  --muted: #d0dce6;
+  --quiet: #b5c5d2;
+  --line: rgba(174, 202, 224, .27);
+  --line-strong: rgba(190, 216, 235, .4);
+}
+
+/* The animated canvas remains visible around and behind the interface,
+   while information surfaces use deeper, more opaque fills. */
+.app-topnav {
+  background: rgba(7, 15, 25, .97) !important;
+  border-bottom: 1px solid rgba(167, 199, 221, .28) !important;
+  box-shadow: 0 12px 32px rgba(0,0,0,.42);
+}
+.main-content { isolation: isolate; }
+.topbar-title h1, .section-heading h2, .panel-heading h3,
+.search-copy h3, .upload-intro h3, .stock-title-row h2 {
+  color: #f7fbff !important;
+  text-shadow: 0 2px 12px rgba(0,0,0,.75);
+}
+.topbar-title p, .section-heading p, .panel-heading p,
+.search-copy p, .upload-intro p, .chart-note,
+.stat-foot, .mini-stat small, .forecast-box small,
+.model-highlight p, .workspace-note p {
+  color: #d0dce6 !important;
+}
+.panel, .stat-card, .mini-stat, .forecast-box,
+.matrix-cell, .active-file, .active-data-stats > div,
+.workspace-card, .search-panel, .chart-panel {
+  background: rgba(8, 17, 28, .94) !important;
+  border-color: rgba(160, 194, 218, .3) !important;
+  box-shadow: 0 14px 34px rgba(0,0,0,.34), inset 0 1px 0 rgba(255,255,255,.035);
+}
+.stat-card.accent-card, .accent-card {
+  background: linear-gradient(145deg, rgba(12,49,42,.96), rgba(9,31,34,.96)) !important;
+  border-color: rgba(105, 224, 177, .42) !important;
+}
+.active-dataset-strip, .insight-banner, .warning-banner,
+.filter-result, .forecast-interpretation {
+  background-color: rgba(7, 20, 28, .94) !important;
+  border-color: rgba(153, 197, 215, .34) !important;
+  box-shadow: 0 8px 24px rgba(0,0,0,.28);
+}
+.topnav-link { color: #d4e0e9 !important; text-shadow: 0 1px 5px #000; }
+.topnav-link:hover, .topnav-link.active {
+  color: #a9f4d4 !important;
+  background: rgba(36, 105, 82, .28) !important;
+}
+.nav-icon, .stat-top, .date-chip, .panel-tag, .panel-kicker,
+.section-overline, .eyebrow, .strip-label, .data-status,
+.stat-top span:first-child, label {
+  color: #d4e2eb !important;
+}
+.section-overline, .panel-kicker, .strip-label, .eyebrow {
+  color: #8ce9c4 !important;
+  text-shadow: 0 1px 8px rgba(0,0,0,.8);
+}
+.stat-value, .mini-stat strong, .forecast-box strong,
+.model-name, .model-highlight > strong, .risk-row strong,
+.active-data-stats strong, .filter-result-grid b {
+  color: #ffffff !important;
+  text-shadow: 0 2px 10px rgba(0,0,0,.65);
+}
+.stat-foot, .panel-heading p, .section-heading p,
+.indicator-list span, .indicator-list strong,
+.risk-row, .message, .active-file small,
+.active-data-stats span, .file-field small,
+.workspace-note, .chart-note, .insight-banner p {
+  font-size: max(11px, 1em);
+}
+.panel-heading p, .section-heading p, .topbar-title p,
+.search-copy p, .insight-banner p, .chart-note,
+.workspace-note p, .forecast-interpretation {
+  line-height: 1.75;
+}
+.stat-top { font-size: 10px !important; letter-spacing: .8px; }
+.panel-kicker, .section-overline, .eyebrow { font-size: 10px !important; }
+.date-chip, .panel-tag { color: #e0eaf1 !important; background: rgba(5,13,22,.88) !important; }
+input[type="text"], select, input[type="file"] {
+  background: rgba(5,13,22,.98) !important;
+  color: #f5f9fc !important;
+  border-color: rgba(173,205,226,.48) !important;
+}
+input::placeholder { color: #aebfcd !important; opacity: 1; }
+button, .primary-btn { text-shadow: none; }
+.matrix-cell.header, .matrix-cell.row-label { color: #e2edf4 !important; }
+.sidebar-foot, .topnav-connection, .account-trigger-copy small {
+  color: #c0cfda !important;
+}
+/* Preserve chart canvas contrast without changing its data colors. */
+.chart-wrap, .price-chart { filter: drop-shadow(0 2px 8px rgba(0,0,0,.32)); }
+canvas:not(#market-candle-ambient) { position: relative; z-index: 1; }
+:focus-visible { outline: 2px solid #8ce9c4 !important; outline-offset: 3px; }
+@media (max-width: 760px) {
+  .panel, .stat-card, .mini-stat, .forecast-box { background: rgba(8,17,28,.96) !important; }
+}
