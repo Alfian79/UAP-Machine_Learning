@@ -25,6 +25,10 @@ data/processed/**
 !data/interim/.gitkeep
 !data/processed/.gitkeep
 
+# Runtime user uploads and active dashboard workspace
+data/active/**
+!data/active/.gitkeep
+
 # Model artifacts
 *.keras
 *.h5
