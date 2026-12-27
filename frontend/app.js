@@ -36,8 +36,17 @@ function setMessage(element, message, type = "") {
   element.className = `message ${type}`;
 }
 
+let supabaseClient = null;
+let authSession = null;
+let authUser = null;
+let userProfile = null;
+let authMode = "signin";
+let authReady = false;
+
 async function fetchJSON(url, options = {}) {
-  const response = await fetch(url, options);
+  const headers = new Headers(options.headers || {});
+  if (authSession?.access_token) headers.set("Authorization", "Bearer " + authSession.access_token);
+  const response = await fetch(url, { ...options, headers });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.detail || data.message || `HTTP ${response.status}`);
   return data;
@@ -517,9 +526,151 @@ $("ticker-input").addEventListener("keydown", event => { if (event.key === "Ente
 $("matrix-model").addEventListener("change", renderConfusionMatrix);
 $("filter-form").addEventListener("submit", processFilter);
 
+
+function showAuthMessage(message, type = "") {
+  const element = $("auth-message");
+  element.textContent = message;
+  element.className = "auth-message " + type;
+}
+function setAuthMode(mode) {
+  authMode = mode;
+  const signup = mode === "signup";
+  $("auth-title").textContent = signup ? "Buat akun EquityLens" : "Selamat datang kembali";
+  $("auth-subtitle").textContent = signup ? "Daftarkan akun untuk memulai workspace riset pribadi." : "Masuk untuk membuka workspace dan analisis saham Anda.";
+  $("auth-name-wrap").classList.toggle("hidden", !signup);
+  $("auth-name").required = signup;
+  $("auth-password").autocomplete = signup ? "new-password" : "current-password";
+  $("auth-submit").innerHTML = signup ? "Buat akun <span>→</span>" : "Masuk ke EquityLens <span>→</span>";
+  $("auth-mode-toggle").innerHTML = signup ? "Sudah punya akun? <strong>Masuk</strong>" : "Belum punya akun? <strong>Daftar</strong>";
+  $("forgot-password").classList.toggle("hidden", signup);
+  showAuthMessage("");
+}
+function initials(name) {
+  return String(name || "Pengguna").trim().split(/\s+/).slice(0,2).map(part=>part[0]||"").join("").toUpperCase() || "U";
+}
+function renderAccount(profile, user) {
+  const name = profile?.display_name || user?.user_metadata?.full_name || user?.user_metadata?.name || user?.email?.split("@")[0] || "Pengguna";
+  $("account-trigger").querySelector(".account-avatar").textContent = initials(name);
+  $("account-trigger").querySelector(".account-trigger-copy strong").textContent = name;
+  $("account-trigger").querySelector(".account-trigger-copy small").textContent = "Akun terhubung";
+  $("menu-user-name").textContent = name;
+  $("menu-user-email").textContent = user?.email || "—";
+  $("account-menu").querySelector(".account-menu-avatar").textContent = initials(name);
+}
+async function loadUserProfile() {
+  const result = await supabaseClient.from("profiles").select("id,display_name,avatar_url,created_at,updated_at").eq("id", authUser.id).maybeSingle();
+  if (result.error) throw result.error;
+  userProfile = result.data || { id: authUser.id, display_name: authUser.user_metadata?.full_name || authUser.email?.split("@")[0] || "Pengguna" };
+  renderAccount(userProfile, authUser);
+}
+async function onAuthenticated(session) {
+  authSession = session;
+  authUser = session.user;
+  if (!authUser) return;
+  try {
+    const verified = await fetchJSON("/api/me");
+    if (verified.id !== authUser.id) throw new Error("Identitas akun tidak cocok.");
+    await loadUserProfile();
+    $("auth-gate").classList.add("hidden");
+    $("profile-email").value = authUser.email || "";
+    $("profile-display-name").value = userProfile.display_name || "";
+    if (!authReady) { authReady = true; initializeDashboard(); }
+  } catch (error) {
+    showAuthMessage("Gagal memverifikasi akun: " + error.message, "error");
+    $("auth-gate").classList.remove("hidden");
+  }
+}
+async function initializeAuth() {
+  try {
+    const config = await fetchJSON("/api/config");
+    if (!config.configured || !window.supabase?.createClient) {
+      showAuthMessage("Konfigurasi Supabase belum lengkap. Periksa SUPABASE_URL dan SUPABASE_PUBLISHABLE_KEY pada file .env.", "error");
+      return;
+    }
+    supabaseClient = window.supabase.createClient(config.url, config.publishable_key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+    const { data: { session } } = await supabaseClient.auth.getSession();
+    if (session) await onAuthenticated(session);
+    else $("auth-gate").classList.remove("hidden");
+    supabaseClient.auth.onAuthStateChange((event, sessionNow) => {
+      if (sessionNow) {
+        authSession = sessionNow; authUser = sessionNow.user;
+        window.setTimeout(() => onAuthenticated(sessionNow), 0);
+      } else if (event === "SIGNED_OUT") {
+        authSession = null; authUser = null; userProfile = null; authReady = false;
+        $("auth-gate").classList.remove("hidden");
+        $("profile-modal").classList.add("hidden");
+      }
+    });
+  } catch (error) {
+    showAuthMessage("Tidak dapat menghubungkan ke Supabase: " + error.message, "error");
+  }
+}
+$("auth-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const button = $("auth-submit"); button.disabled = true;
+  showAuthMessage(authMode === "signup" ? "Membuat akun..." : "Memeriksa akun...");
+  try {
+    const email = $("auth-email").value.trim(), password = $("auth-password").value;
+    if (authMode === "signup") {
+      const fullName = $("auth-name").value.trim();
+      const { data, error } = await supabaseClient.auth.signUp({ email, password, options: { data: { full_name: fullName } } });
+      if (error) throw error;
+      if (data.session) await onAuthenticated(data.session);
+      else showAuthMessage("Pendaftaran berhasil. Periksa email Anda untuk konfirmasi sebelum masuk.", "success");
+    } else {
+      const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+      await onAuthenticated(data.session);
+    }
+  } catch (error) { showAuthMessage(error.message || "Autentikasi gagal. Silakan coba kembali.", "error"); }
+  finally { button.disabled = false; }
+});
+$("auth-mode-toggle").addEventListener("click", () => setAuthMode(authMode === "signin" ? "signup" : "signin"));
+$("google-login").addEventListener("click", async () => {
+  try {
+    showAuthMessage("Mengalihkan ke Google...");
+    const { error } = await supabaseClient.auth.signInWithOAuth({ provider: "google", options: { redirectTo: window.location.origin + window.location.pathname } });
+    if (error) throw error;
+  } catch (error) { showAuthMessage(error.message, "error"); }
+});
+$("forgot-password").addEventListener("click", async () => {
+  const email = $("auth-email").value.trim();
+  if (!email) { showAuthMessage("Masukkan alamat email terlebih dahulu.", "error"); return; }
+  try {
+    const { error } = await supabaseClient.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + window.location.pathname });
+    if (error) throw error;
+    showAuthMessage("Tautan pemulihan kata sandi telah dikirim jika email terdaftar.", "success");
+  } catch (error) { showAuthMessage(error.message, "error"); }
+});
+$("open-profile").addEventListener("click", () => {
+  $("account-menu").classList.add("hidden"); $("account-trigger").setAttribute("aria-expanded", "false");
+  $("profile-display-name").value = userProfile?.display_name || ""; $("profile-email").value = authUser?.email || "";
+  $("profile-modal").classList.remove("hidden");
+});
+$("profile-close").addEventListener("click", () => $("profile-modal").classList.add("hidden"));
+$("profile-modal").addEventListener("click", event => { if (event.target === $("profile-modal")) $("profile-modal").classList.add("hidden"); });
+$("profile-form").addEventListener("submit", async event => {
+  event.preventDefault(); const button = $("profile-save"); button.disabled = true;
+  try {
+    const display_name = $("profile-display-name").value.trim();
+    if (display_name.length < 2) throw new Error("Nama tampilan minimal 2 karakter.");
+    const { data, error } = await supabaseClient.from("profiles").update({ display_name, updated_at: new Date().toISOString() }).eq("id", authUser.id).select("id,display_name,avatar_url,created_at,updated_at").single();
+    if (error) throw error;
+    userProfile = data; renderAccount(userProfile, authUser);
+    $("profile-message").textContent = "Profil berhasil diperbarui."; $("profile-message").className = "auth-message success";
+  } catch (error) {
+    $("profile-message").textContent = error.message; $("profile-message").className = "auth-message error";
+  } finally { button.disabled = false; }
+});
+$("sign-out").addEventListener("click", async () => {
+  const { error } = await supabaseClient.auth.signOut();
+  if (error) showAuthMessage(error.message, "error");
+});
+setAuthMode("signin");
+
 const requestedPage = window.location.hash.replace("#", "");
 navigate(PAGE_COPY[requestedPage] ? requestedPage : "overview");
-initializeDashboard();
+initializeAuth();
 
 
 /* Cinematic synthetic market backdrop. All effects follow the active candle phase. */
