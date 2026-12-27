@@ -112,3 +112,40 @@ def test_stock_history_rejects_unknown_ticker_in_current_workspace(monkeypatch):
         assert False, "Expected HTTPException"
     except api.HTTPException as error:
         assert error.status_code == 404
+
+
+def test_store_workspace_dataset_uploads_into_workspace_and_uses_atomic_rpc(tmp_path, monkeypatch):
+    filtered = tmp_path / "filtered.csv"
+    filtered.write_text("date,ticker,close\\n2026-12-15,AAA,100\\n", encoding="utf-8")
+    uploaded = []
+    requests = []
+    monkeypatch.setattr(api, "get_user_workspace", lambda user, token: {"id": "workspace-a", "name": "Workspace A"})
+    monkeypatch.setattr(api, "_upload_storage_object", lambda path, content, mime, token: uploaded.append((path, mime)))
+    monkeypatch.setattr(api, "supabase_user_request", lambda path, token, **kwargs: requests.append((path, kwargs)))
+
+    result = api.store_workspace_dataset(
+        user={"id": "user-a"},
+        token="token-a",
+        filtered_path=filtered,
+        raw_stock=b"raw csv",
+        des_file=b"des workbook",
+        des_extension=".xlsx",
+        metadata={
+            "dataset_name": "DES II 2026",
+            "des_period_label": "DES II 2026",
+            "rows": 1,
+            "total_tickers": 1,
+            "latest_data_date": "2026-12-15",
+            "source_stock_file": "stocks.csv",
+            "source_des_file": "des.xlsx",
+        },
+        report={"filter": {"matched_tickers": 1}},
+    )
+
+    assert len(uploaded) == 4
+    assert all(path.startswith("workspace-a/") for path, _mime in uploaded)
+    assert requests[0][0] == "/rest/v1/rpc/activate_workspace_dataset"
+    assert requests[0][1]["payload"]["p_workspace_id"] == "workspace-a"
+    assert requests[0][1]["payload"]["p_uploaded_by"] == "user-a"
+    assert result["workspace_id"] == "workspace-a"
+    assert result["dataset_id"] in uploaded[0][0]
