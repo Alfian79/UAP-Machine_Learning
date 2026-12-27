@@ -211,6 +211,12 @@ function renderStockHistory(payload) {
   const summary = payload.summary;
   const rows = payload.records || [];
   $("result-ticker").textContent = payload.ticker;
+  $("result-risk").textContent = "Menunggu prediksi";
+  $("result-risk").className = "risk-pill";
+  $("lstm-value").textContent = "—";
+  $("gru-value").textContent = "—";
+  $("lstm-risk").textContent = "Menunggu prediksi";
+  $("gru-risk").textContent = "Menunggu prediksi";
   $("stock-meta").textContent = `${shortDate(summary.first_date)} — ${shortDate(summary.latest_date)} · dataset aktif`;
   $("result-date").textContent = shortDate(summary.latest_date);
   $("result-price").textContent = rupiah(summary.latest_close);
