@@ -583,8 +583,16 @@ async function onAuthenticated(session) {
 async function initializeAuth() {
   try {
     const config = await fetchJSON("/api/config");
-    if (!config.configured || !window.supabase?.createClient) {
+    if (!config.configured) {
       showAuthMessage("Konfigurasi Supabase belum lengkap. Periksa SUPABASE_URL dan SUPABASE_PUBLISHABLE_KEY pada file .env.", "error");
+      $("auth-submit").disabled = true;
+      $("google-login").disabled = true;
+      return;
+    }
+    if (!window.supabase?.createClient) {
+      showAuthMessage("Pustaka Supabase belum berhasil dimuat. Periksa koneksi internet atau pemblokir CDN, lalu muat ulang halaman.", "error");
+      $("auth-submit").disabled = true;
+      $("google-login").disabled = true;
       return;
     }
     supabaseClient = window.supabase.createClient(config.url, config.publishable_key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
