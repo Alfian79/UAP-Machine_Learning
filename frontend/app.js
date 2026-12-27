@@ -47,7 +47,7 @@ function navigate(page) {
   if (!PAGE_COPY[page]) return;
   activePage = page;
   document.querySelectorAll(".page-section").forEach(section => section.classList.toggle("hidden", section.id !== page));
-  document.querySelectorAll(".nav-item").forEach(item => item.classList.toggle("active", item.dataset.page === page));
+  document.querySelectorAll(".topnav-link").forEach(item => item.classList.toggle("active", item.dataset.page === page));
   $("page-title").textContent = PAGE_COPY[page][0];
   $("page-subtitle").textContent = PAGE_COPY[page][1];
   history.replaceState(null, "", `#${page}`);
@@ -57,7 +57,7 @@ function navigate(page) {
   if (page === "analysis") $("ticker-input").focus({ preventScroll: true });
 }
 
-document.querySelectorAll(".nav-item").forEach(item => {
+document.querySelectorAll(".topnav-link").forEach(item => {
   item.addEventListener("click", event => {
     event.preventDefault();
     navigate(item.dataset.page);
@@ -69,6 +69,31 @@ document.querySelectorAll("[data-page-link]").forEach(item => {
     navigate(item.dataset.pageLink);
   });
 });
+
+const accountTrigger = $("account-trigger");
+const accountMenu = $("account-menu");
+if (accountTrigger && accountMenu) {
+  accountTrigger.addEventListener("click", event => {
+    event.stopPropagation();
+    const isOpen = accountTrigger.getAttribute("aria-expanded") === "true";
+    accountTrigger.setAttribute("aria-expanded", String(!isOpen));
+    accountMenu.classList.toggle("hidden", isOpen);
+  });
+  document.addEventListener("click", event => {
+    if (!event.target.closest(".account-menu-wrap")) {
+      accountTrigger.setAttribute("aria-expanded", "false");
+      accountMenu.classList.add("hidden");
+    }
+  });
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape") {
+      accountTrigger.setAttribute("aria-expanded", "false");
+      accountMenu.classList.add("hidden");
+      accountTrigger.focus();
+    }
+  });
+}
+
 
 function setChartDefaults() {
   if (!window.Chart) return;
