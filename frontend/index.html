@@ -37,12 +37,12 @@
 
     <div class="sidebar-bottom">
       <div class="workspace-card">
-        <span class="workspace-icon">EL</span>
+        <span class="workspace-icon" aria-label="Ikon EquityLens"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17.5 8.2 12l3.6 3.2L20.5 6"/><path d="M15.5 6h5v5" /></svg></span>
         <div><strong>Research workspace</strong><small>IDX · Shariah universe</small></div>
         <span class="workspace-dot"></span>
       </div>
       <div class="connection-line"><i></i><span id="api-status">Menghubungkan API</span></div>
-      <div class="sidebar-foot">MARKET RESEARCH ENGINE<br>DATA PIPELINE · MODEL INFERENCE</div>
+      <div class="sidebar-foot">RISET PASAR SAHAM INDONESIA<br>ANALISIS DATA &amp; RISIKO</div>
     </div>
   </aside>
 
@@ -140,7 +140,7 @@
       <div class="model-summary-grid">
         <article class="panel model-highlight"><div class="panel-kicker">REGRESSION LEADER</div><div class="model-name">LSTM</div><strong>MAE 0,1839</strong><p>Error regresi lebih rendah daripada GRU (0,1873). LSTM lebih baik untuk estimasi nilai volatilitas pada pengujian ini.</p></article>
         <article class="panel model-highlight"><div class="panel-kicker">CLASSIFICATION LEADER</div><div class="model-name">GRU</div><strong>Macro F1 0,5007</strong><p>GRU sedikit unggul pada accuracy dan Macro F1 klasifikasi risiko. Selisih performa kedua model relatif kecil.</p></article>
-        <article class="panel model-highlight caution-highlight"><div class="panel-kicker">INTERPRETATION</div><div class="model-name">Perlu kehati-hatian</div><strong>Performa moderat</strong><p>Kemampuan membedakan kelas risiko belum sempurna, terutama pada kelas volatilitas rendah. Prediksi perlu dibaca sebagai estimasi.</p></article>
+        <article class="panel model-highlight caution-highlight"><div class="panel-kicker">CATATAN HASIL UJI</div><div class="model-name interpretation-title">Perlu kehati-hatian</div><strong>Performa moderat</strong><p>Kemampuan membedakan kelas risiko belum sempurna, terutama pada kelas volatilitas rendah. Prediksi perlu dibaca sebagai estimasi.</p></article>
       </div>
       <div class="metrics-grid">
         <article class="panel chart-panel"><div class="panel-heading"><div><div class="panel-kicker">REGRESSION METRICS</div><h3>Kesalahan prediksi</h3><p>MAE dan RMSE; nilai lebih rendah menunjukkan error lebih kecil.</p></div></div><div class="chart-wrap"><canvas id="errorChart"></canvas></div></article>
@@ -169,11 +169,11 @@
           <div class="workspace-note"><strong>Bagaimana sistem bekerja?</strong><p>Dataset hasil filter menjadi sumber aktif untuk ticker, ringkasan pasar, riwayat grafik, dan input prediksi. Dataset awal tetap tersimpan sebagai fallback.</p></div>
         </article>
       </div>
-      <article class="panel data-flow-panel"><div class="panel-heading"><div><div class="panel-kicker">PROCESS OVERVIEW</div><h3>Alur pengelolaan data</h3></div></div><div class="flow-steps"><div><span>01</span><strong>Unggah</strong><small>CSV saham + workbook DES</small></div><i>→</i><div><span>02</span><strong>Validasi & filter</strong><small>Cocokkan ticker dan cek fitur</small></div><i>→</i><div><span>03</span><strong>Aktifkan</strong><small>Simpan sebagai dataset workspace</small></div><i>→</i><div><span>04</span><strong>Analisis</strong><small>Refresh ringkasan dan prediksi</small></div></div></article>
+      <article class="panel data-flow-panel"><div class="panel-heading"><div><div class="panel-kicker">TAHAP PENGELOLAAN</div><h3>Bagaimana data diproses</h3></div></div><div class="flow-steps"><div><span>01</span><strong>Unggah</strong><small>CSV saham + workbook DES</small></div><i>→</i><div><span>02</span><strong>Validasi & filter</strong><small>Cocokkan ticker dan cek fitur</small></div><i>→</i><div><span>03</span><strong>Aktifkan</strong><small>Simpan sebagai dataset workspace</small></div><i>→</i><div><span>04</span><strong>Analisis</strong><small>Refresh ringkasan dan prediksi</small></div></div></article>
       <div class="insight-banner warning-banner"><span class="insight-mark">!</span><div><strong>Catatan penting tentang DES dan model</strong><p>Filter DES hanya mencocokkan ticker terhadap dokumen DES yang diunggah; ini bukan bukti status syariah sepanjang seluruh histori. Dataset baru langsung dipakai untuk analisis, tetapi bobot LSTM/GRU tidak dilatih ulang secara otomatis. Prediksi memerlukan struktur fitur yang kompatibel dan riwayat valid minimal 30 observasi.</p></div></div>
     </section>
 
-    <footer><span>EQUITYLENS <b>·</b> SHARIAH STOCK INTELLIGENCE</span><span>DEEP LEARNING <b>·</b> LSTM / GRU <b>·</b> FASTAPI</span></footer>
+    <footer><span>EQUITYLENS <b>·</b> RISET SAHAM SYARIAH</span><span>ESTIMASI RISIKO 5 HARI <b>·</b> LSTM &amp; GRU</span></footer>
   </main>
 </div>
 <script src="/static/app.js"></script>
