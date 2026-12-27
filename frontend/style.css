@@ -1027,3 +1027,19 @@ canvas:not(#market-candle-ambient) { position: relative; z-index: 1; }
 .profile-avatar-preview{width:54px;height:54px;flex-basis:54px;font-size:14px}
 .workspace-manage-button{width:100%;margin-top:10px;padding:10px 11px;border:1px solid rgba(119,213,179,.3);border-radius:8px;background:rgba(105,213,173,.09);color:#a9f4d4;text-align:left;font:650 11px "Inter",sans-serif;cursor:pointer}
 .workspace-manage-button:hover{background:rgba(105,213,173,.16)}
+
+.account-menu-wrap{position:relative;z-index:100;display:block}
+.account-menu-wrap>summary{list-style:none}
+.account-menu-wrap>summary::-webkit-details-marker{display:none}
+.account-menu-wrap[open] .account-menu{display:block}
+.account-menu-wrap:not([open]) .account-menu{display:none}
+.account-menu-wrap .account-trigger-caret{margin-left:auto;color:#9fb2bf;font-size:16px;line-height:1}
+.account-menu-wrap[open] .account-trigger-caret{transform:rotate(180deg)}
+.account-menu{z-index:9999}
+.profile-modal{z-index:10000}
+.profile-modal.hidden{display:none!important}
+.profile-modal:not(.hidden){display:grid!important}
+.avatar-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block}
+.account-avatar{position:relative;isolation:isolate}
+.account-avatar.has-photo{color:transparent}
+.account-avatar:not(.has-photo){background:linear-gradient(145deg,#294d4a,#1a3040)!important;color:#c5f3df!important}
