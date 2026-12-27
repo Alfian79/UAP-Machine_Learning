@@ -1,6 +1,7 @@
 const $ = (id) => document.getElementById(id);
 
 let metricsData = null;
+let marketData = null;
 let activeTickers = [];
 let marketChart = null;
 let priceChart = null;
@@ -52,6 +53,7 @@ function navigate(page) {
   history.replaceState(null, "", `#${page}`);
   window.scrollTo({ top: 0, behavior: "smooth" });
   if (page === "models" && metricsData) renderModelCharts(metricsData);
+  if (page === "overview" && marketData) renderMarketOverview(marketData);
   if (page === "analysis") $("ticker-input").focus({ preventScroll: true });
 }
 
@@ -156,6 +158,7 @@ async function loadWorkspace() {
     fetchJSON("/api/stocks"),
     fetchJSON("/api/market/overview")
   ]);
+  marketData = market;
   activeTickers = stocks.tickers || [];
   $("ticker-options").innerHTML = activeTickers.map(ticker => `<option value="${ticker}"></option>`).join("");
 
@@ -173,7 +176,7 @@ async function loadWorkspace() {
   $("active-rows").textContent = integer(active.rows);
   $("active-date").textContent = shortDate(active.latest_data_date);
   $("data-status-label").textContent = "Workspace aktif";
-  renderMarketOverview(market);
+  if (activePage === "overview") renderMarketOverview(marketData);
 }
 
 function renderMarketOverview(data) {
