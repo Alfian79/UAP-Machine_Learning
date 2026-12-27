@@ -42,3 +42,6 @@ data/active/**
 Thumbs.db
 .vscode/
 .idea/
+
+# Per-user workspace dataset cache (source of truth remains private Supabase Storage)
+data/workspace-cache/
