@@ -559,22 +559,54 @@ function setAuthMode(mode) {
 function initials(name) {
   return String(name || "Pengguna").trim().split(/\s+/).slice(0,2).map(part=>part[0]||"").join("").toUpperCase() || "U";
 }
+function getAvatarUrl(user, profile) {
+  const metadata = user?.user_metadata || {};
+  const googleIdentity = (user?.identities || []).find(identity => identity.provider === "google");
+  const identityData = googleIdentity?.identity_data || {};
+  const candidates = [
+    profile?.avatar_url,
+    metadata.avatar_url,
+    metadata.picture,
+    metadata.photo_url,
+    identityData.avatar_url,
+    identityData.picture
+  ];
+  return candidates.find(value => typeof value === "string" && /^https:\/\//i.test(value.trim())) || "";
+}
 function applyAvatar(element, name, user, profile) {
-  const avatarUrl = profile?.avatar_url || user?.user_metadata?.avatar_url || user?.user_metadata?.picture || user?.user_metadata?.photo_url || "";
-  let safeUrl = "";
-  try {
-    const parsed = new URL(avatarUrl, window.location.origin);
-    if (["https:", "http:"].includes(parsed.protocol)) safeUrl = parsed.href;
-  } catch (_) {}
-  element.textContent = safeUrl ? "" : initials(name);
-  element.style.backgroundImage = safeUrl ? `url("${safeUrl.replace(/["\\\\]/g, "")}")` : "";
-  element.classList.toggle("has-photo", Boolean(safeUrl));
-  element.setAttribute("aria-label", safeUrl ? `Foto profil ${name}` : `Inisial ${initials(name)}`);
+  if (!element) return;
+  const fallback = initials(name);
+  const avatarUrl = getAvatarUrl(user, profile);
+  element.replaceChildren();
+  element.textContent = fallback;
+  element.classList.remove("has-photo");
+  element.style.backgroundImage = "none";
+  element.setAttribute("aria-label", `Inisial ${fallback}`);
+  if (!avatarUrl) return;
+
+  const photo = document.createElement("img");
+  photo.className = "avatar-photo";
+  photo.alt = `Foto profil ${name}`;
+  photo.referrerPolicy = "no-referrer";
+  photo.onload = () => {
+    element.textContent = "";
+    element.append(photo);
+    element.classList.add("has-photo");
+    element.setAttribute("aria-label", `Foto profil ${name}`);
+  };
+  photo.onerror = () => {
+    photo.remove();
+    element.textContent = fallback;
+    element.classList.remove("has-photo");
+    element.setAttribute("aria-label", `Inisial ${fallback}`);
+  };
+  photo.src = avatarUrl;
 }
 function renderAccount(profile, user) {
-  const name = profile?.display_name || user?.user_metadata?.full_name || user?.user_metadata?.name || user?.email?.split("@")[0] || "Pengguna";
+  const name = user?.user_metadata?.full_name || user?.user_metadata?.name || profile?.display_name || user?.email?.split("@")[0] || "Pengguna";
   applyAvatar($("account-trigger").querySelector(".account-avatar"), name, user, profile);
   applyAvatar($("account-menu").querySelector(".account-menu-avatar"), name, user, profile);
+  applyAvatar($("profile-avatar-preview"), name, user, profile);
   $("account-trigger").querySelector(".account-trigger-copy strong").textContent = name;
   $("account-trigger").querySelector(".account-trigger-copy small").textContent = "Akun terhubung";
   $("menu-user-name").textContent = name;
@@ -603,6 +635,15 @@ async function loadWorkspaceList() {
       item.append(title, detail);
       target.append(item);
     });
+    const manage = document.createElement("button");
+    manage.type = "button";
+    manage.className = "workspace-manage-button";
+    manage.textContent = "Buka pengelolaan dataset →";
+    manage.addEventListener("click", () => {
+      closeTopMenus();
+      navigate("data");
+    });
+    target.append(manage);
   } catch (error) {
     target.textContent = "Workspace belum dapat dimuat: " + error.message;
   }
@@ -724,16 +765,23 @@ $("profile-form").addEventListener("submit", async event => {
     if (!authUser?.id) throw new Error("Sesi akun tidak ditemukan. Silakan login kembali.");
     const display_name = $("profile-display-name").value.trim();
     if (display_name.length < 2) throw new Error("Nama tampilan minimal 2 karakter.");
-    const { data, error } = await supabaseClient.from("profiles")
+    // Simpan nama pada metadata Auth agar tetap tersimpan meskipun baris profiles belum dibuat.
+    const { data: authResult, error: authError } = await supabaseClient.auth.updateUser({
+      data: { ...(authUser.user_metadata || {}), full_name: display_name }
+    });
+    if (authError) throw authError;
+    authUser = authResult.user || authUser;
+
+    // Sinkronkan tabel profiles jika baris milik pengguna sudah tersedia.
+    const { data: profileRow, error: profileError } = await supabaseClient.from("profiles")
       .update({ display_name, updated_at: new Date().toISOString() })
       .eq("id", authUser.id)
       .select("id,display_name,avatar_url,created_at,updated_at")
       .maybeSingle();
-    if (error) throw error;
-    if (!data) throw new Error("Profil tidak ditemukan untuk akun ini. Muat ulang halaman lalu coba kembali.");
-    userProfile = data;
+    if (profileError) console.warn("Metadata Auth tersimpan; sinkronisasi profiles dilewati:", profileError.message);
+    userProfile = profileRow || { ...(userProfile || {}), id: authUser.id, display_name, avatar_url: getAvatarUrl(authUser, userProfile) };
     renderAccount(userProfile, authUser);
-    $("profile-message").textContent = "Profil berhasil diperbarui.";
+    $("profile-message").textContent = "Nama profil berhasil disimpan.";
     $("profile-message").className = "auth-message success";
   } catch (error) {
     $("profile-message").textContent = error.message;
@@ -750,7 +798,16 @@ $("sign-out").addEventListener("click", async () => {
   try {
     const { error } = await supabaseClient.auth.signOut({ scope: "local" });
     if (error) throw error;
+    // Tutup antarmuka sesi secara langsung; listener auth tetap menjadi pengaman sinkronisasi.
+    authSession = null;
+    authUser = null;
+    userProfile = null;
+    authReady = false;
     closeTopMenus();
+    $("profile-modal").classList.add("hidden");
+    $("auth-gate").classList.remove("hidden");
+    $("auth-form").reset();
+    showAuthMessage("Anda berhasil keluar dari EquityLens.", "success");
   } catch (error) {
     button.disabled = false;
     button.innerHTML = 'Keluar dari akun <span>↗</span>';
