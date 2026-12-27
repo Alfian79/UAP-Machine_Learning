@@ -710,6 +710,61 @@ $("open-profile").addEventListener("click", () => {
 });
 $("profile-close").addEventListener("click", () => { $("profile-modal").classList.add("hidden"); $("profile-modal").style.display = "none"; });
 $("profile-modal").addEventListener("click", event => { if (event.target === $("profile-modal")) { $("profile-modal").classList.add("hidden"); $("profile-modal").style.display = "none"; } });
+$("profile-avatar-upload").addEventListener("click", async () => {
+  const button = $("profile-avatar-upload");
+  const file = $("profile-avatar-file").files?.[0];
+  if (!authUser?.id || !supabaseClient) {
+    $("profile-message").textContent = "Sesi login tidak ditemukan. Silakan masuk kembali.";
+    $("profile-message").className = "auth-message error";
+    return;
+  }
+  if (!file) {
+    $("profile-message").textContent = "Pilih file foto terlebih dahulu.";
+    $("profile-message").className = "auth-message error";
+    return;
+  }
+  const allowed = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+  if (!allowed[file.type]) {
+    $("profile-message").textContent = "Format foto harus JPG, PNG, atau WEBP.";
+    $("profile-message").className = "auth-message error";
+    return;
+  }
+  if (file.size > 2 * 1024 * 1024) {
+    $("profile-message").textContent = "Ukuran foto maksimal 2 MB.";
+    $("profile-message").className = "auth-message error";
+    return;
+  }
+  button.disabled = true;
+  button.textContent = "Mengunggah…";
+  try {
+    const path = `${authUser.id}/profile.${allowed[file.type]}`;
+    const { error: uploadError } = await supabaseClient.storage
+      .from("equitylens-avatars")
+      .upload(path, file, { contentType: file.type, cacheControl: "3600", upsert: true });
+    if (uploadError) throw uploadError;
+    const { data: publicData } = supabaseClient.storage.from("equitylens-avatars").getPublicUrl(path);
+    const avatarUrl = publicData.publicUrl + "?v=" + Date.now();
+    const { data: savedProfile, error: saveError } = await supabaseClient.from("profiles")
+      .update({ avatar_url: avatarUrl, updated_at: new Date().toISOString() })
+      .eq("id", authUser.id)
+      .select("id,display_name,avatar_url,created_at,updated_at")
+      .maybeSingle();
+    if (saveError) throw saveError;
+    if (!savedProfile) throw new Error("Foto terunggah, tetapi data profil tidak ditemukan. Muat ulang lalu coba kembali.");
+    userProfile = savedProfile;
+    renderAccount(userProfile, authUser);
+    $("profile-message").textContent = "Foto profil berhasil diperbarui.";
+    $("profile-message").className = "auth-message success";
+    $("profile-avatar-file").value = "";
+  } catch (error) {
+    $("profile-message").textContent = "Gagal mengunggah foto: " + error.message;
+    $("profile-message").className = "auth-message error";
+  } finally {
+    button.disabled = false;
+    button.textContent = "Unggah foto profil";
+  }
+});
+
 $("profile-form").addEventListener("submit", async event => {
   event.preventDefault();
   const button = $("profile-save");
