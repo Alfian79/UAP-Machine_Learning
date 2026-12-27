@@ -31,7 +31,7 @@ Pada tahap awal, setiap pengguna baru mendapat satu workspace pribadi. Berbagi w
 
 ## Tabel database awal
 
-Migration `supabase/migrations/202612270001_equitylens_multi_user.sql` membuat:
+Migration `supabase/migrations/20261227142339_equitylens_multi_user_workspace.sql` membuat:
 - `profiles`: nama tampilan dan avatar.
 - Bucket `equitylens-avatars`: foto profil publik; operasi tulis dibatasi ke folder ID pengguna melalui Storage RLS.
 - `workspaces`: workspace dan pemiliknya.
