@@ -851,3 +851,12 @@ input[type="text"], select { font-size: 14px; min-height: 48px; }
 @media (prefers-reduced-motion: reduce) {
   #market-candle-ambient { opacity: .35; }
 }
+
+
+/* Full-screen animated market atmosphere. */
+.market-ambient-chart{position:fixed;inset:0;width:100vw;height:100vh;z-index:0;opacity:1;pointer-events:none;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,rgba(0,0,0,.72),#000 18%,#000 82%,rgba(0,0,0,.72));mask-image:linear-gradient(90deg,rgba(0,0,0,.72),#000 18%,#000 82%,rgba(0,0,0,.72))}
+#market-candle-ambient{display:block;width:100%;height:100%}
+.market-ambient-chart>svg{display:none!important}
+.app-shell,.app-topnav,.main-content{position:relative;z-index:1}
+@media(max-width:760px){.market-ambient-chart{opacity:.78}}
+@media(prefers-reduced-motion:reduce){#market-candle-ambient{opacity:.35}}
