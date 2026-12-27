@@ -968,3 +968,39 @@ canvas:not(#market-candle-ambient) { position: relative; z-index: 1; }
 @media (max-width: 760px) {
   .panel, .stat-card, .mini-stat, .forecast-box { background: rgba(8,17,28,.96) !important; }
 }
+
+
+/* EquityLens authentication and account profile surfaces. */
+.auth-gate{position:fixed;inset:0;z-index:2000;display:grid;place-items:center;padding:24px;background:rgba(3,9,16,.88);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);overflow-y:auto}
+.auth-card,.profile-card{position:relative;width:min(100%,460px);padding:clamp(25px,5vw,42px);border:1px solid rgba(141,193,190,.28);border-radius:22px;background:linear-gradient(155deg,rgba(13,27,39,.99),rgba(7,15,25,.99));box-shadow:0 30px 100px rgba(0,0,0,.58),inset 0 1px 0 rgba(255,255,255,.05)}
+.auth-brand{display:inline-flex;margin-bottom:32px;text-decoration:none}
+.auth-overline{margin:0 0 10px;color:#8ce9c4;font:700 10px "JetBrains Mono",monospace;letter-spacing:1.5px}
+.auth-card h1,.profile-card h2{margin:0;color:#f7fbff;font:750 clamp(25px,4vw,32px) "Inter",sans-serif;letter-spacing:-1.1px}
+.auth-subtitle,.profile-description{margin:10px 0 25px;color:#c1d0dc;font:14px/1.7 "Inter",sans-serif}
+.auth-form{display:grid;gap:10px}
+.auth-form label{margin-top:7px;color:#e5edf4;font:650 12px "Inter",sans-serif}
+.auth-form input{width:100%;min-height:47px;padding:0 14px;border:1px solid rgba(159,188,207,.35);border-radius:9px;background:rgba(3,10,18,.88);color:#f7fbff;font:14px "Inter",sans-serif;outline:none}
+.auth-form input:focus{border-color:#81dfba;box-shadow:0 0 0 3px rgba(105,213,173,.13)}
+.auth-form input::placeholder{color:#899cab}
+.auth-submit{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:49px;margin-top:12px;padding:0 17px;border:1px solid rgba(141,241,198,.5);border-radius:9px;background:linear-gradient(110deg,#17664f,#164c4a);color:#f5fffa;font:700 13px "Inter",sans-serif;cursor:pointer;box-shadow:0 8px 28px rgba(12,117,80,.22)}
+.auth-submit:disabled{opacity:.6;cursor:wait}
+.google-auth-button{display:flex;align-items:center;justify-content:center;gap:11px;width:100%;min-height:47px;margin-top:13px;border:1px solid rgba(176,200,216,.35);border-radius:9px;background:rgba(255,255,255,.045);color:#f0f5f8;font:650 13px "Inter",sans-serif;cursor:pointer}
+.google-g{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#fff;color:#4285f4;font:800 14px Arial,sans-serif}
+.auth-links{display:flex;justify-content:space-between;gap:12px;margin-top:18px}
+.auth-links button{padding:0;border:0;background:none;color:#b9c9d5;font:11px "Inter",sans-serif;cursor:pointer}
+.auth-links strong{color:#8ce9c4}
+.auth-security-note{margin-top:27px;padding-top:17px;border-top:1px solid rgba(164,190,207,.16);color:#9fb1bf;font:10px/1.6 "Inter",sans-serif}
+.auth-security-note span{color:#8ce9c4;margin-right:6px}
+.auth-message{min-height:18px;margin-top:12px;color:#c2d1dc;font:12px/1.55 "Inter",sans-serif}
+.auth-message.success{color:#86e7b8}.auth-message.error{color:#ff9aa8}
+.profile-modal{position:fixed;inset:0;z-index:1800;display:grid;place-items:center;padding:22px;background:rgba(2,8,14,.78);backdrop-filter:blur(12px)}
+.profile-card{width:min(100%,430px)}
+.profile-close{position:absolute;top:14px;right:17px;width:34px;height:34px;border:1px solid rgba(170,198,215,.24);border-radius:50%;background:rgba(255,255,255,.04);color:#eaf2f7;font-size:23px;cursor:pointer}
+.account-menu-user{display:flex;align-items:center;gap:11px;padding-bottom:14px;margin-bottom:9px;border-bottom:1px solid rgba(170,198,215,.18)}
+.account-menu-user>div{display:grid;gap:4px;min-width:0}
+.account-menu-user strong{color:#f5fbff;font:700 12px "Inter",sans-serif;overflow-wrap:anywhere}
+.account-menu-user small{color:#c1d0dc;font:10px "Inter",sans-serif;overflow-wrap:anywhere}
+.account-menu>button{display:flex;justify-content:space-between;width:100%;padding:11px 5px;border:0;background:transparent;color:#e3edf4;text-align:left;font:600 11px "Inter",sans-serif;cursor:pointer}
+.account-menu>button:hover{color:#8ce9c4}
+.account-menu>button.sign-out-button{color:#ff9aa8}
+@media(max-width:560px){.auth-gate{padding:14px}.auth-card{padding:25px 21px}.auth-links{flex-wrap:wrap}}
