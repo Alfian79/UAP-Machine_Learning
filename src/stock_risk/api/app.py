@@ -231,6 +231,51 @@ def get_stock_history(ticker: str, limit: int = 180):
     }
 
 
+@app.get("/api/market/overview")
+def get_market_overview():
+    frame = load_active_dataset()
+    data = frame.copy()
+    data["date"] = pd.to_datetime(data["date"], errors="coerce")
+    data["ticker"] = data["ticker"].astype(str).str.strip().str.upper()
+    data["vol_20d"] = pd.to_numeric(data.get("vol_20d"), errors="coerce")
+    latest = (
+        data.dropna(subset=["date"])
+        .sort_values("date")
+        .groupby("ticker", as_index=False)
+        .tail(1)
+        .dropna(subset=["vol_20d"])
+    )
+    report_path = BASE_DIR / "data" / "processed" / "preprocessing-report.json"
+    thresholds = {"low_upper": 0.24155668, "medium_upper": 0.41610334}
+    if report_path.is_file():
+        try:
+            thresholds.update(json.loads(report_path.read_text(encoding="utf-8")).get("risk_thresholds", {}))
+        except (ValueError, OSError):
+            pass
+    def label(value: float) -> str:
+        if value <= float(thresholds["low_upper"]):
+            return "Rendah"
+        if value <= float(thresholds["medium_upper"]):
+            return "Sedang"
+        return "Tinggi"
+    latest["risk_label"] = latest["vol_20d"].map(label)
+    top = latest.nlargest(10, "vol_20d")
+    return {
+        "total_tickers": int(data["ticker"].nunique()),
+        "total_rows": int(len(data)),
+        "latest_date": json_date(data["date"].max()),
+        "median_volatility": json_number(latest["vol_20d"].median()),
+        "mean_volatility": json_number(latest["vol_20d"].mean()),
+        "risk_distribution": latest["risk_label"].value_counts().reindex(["Rendah", "Sedang", "Tinggi"], fill_value=0).to_dict(),
+        "top_volatility": [
+            {"ticker": str(row["ticker"]), "volatility": json_number(row["vol_20d"]), "date": json_date(row["date"])}
+            for _, row in top.iterrows()
+        ],
+        "thresholds": thresholds,
+        "interpretation": "Klasifikasi pada ringkasan ini menggunakan volatilitas historis 20 hari terakhir per ticker, bukan hasil prediksi model.",
+    }
+
+
 @app.get("/api/models/metrics")
 def get_model_metrics():
     if not METRICS_FILE.is_file():
