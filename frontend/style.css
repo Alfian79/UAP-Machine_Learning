@@ -1015,3 +1015,15 @@ canvas:not(#market-candle-ambient) { position: relative; z-index: 1; }
 .account-menu>button:hover{color:#8ce9c4}
 .account-menu>button.sign-out-button{color:#ff9aa8}
 @media(max-width:560px){.auth-gate{padding:14px}.auth-card{padding:25px 21px}.auth-links{flex-wrap:wrap}}
+
+
+/* Account/profile interaction and avatar fallback fixes. */
+.account-menu-wrap,.workspace-menu-wrap{position:relative;z-index:30}
+.account-menu,.workspace-menu{z-index:60}
+.account-avatar{position:relative;isolation:isolate}
+.account-avatar .avatar-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block}
+.account-avatar.has-photo{color:transparent}
+.profile-avatar-row{display:flex;align-items:center;gap:12px;margin:0 0 20px;padding:12px;border:1px solid rgba(141,193,190,.2);border-radius:12px;background:rgba(255,255,255,.035);color:#c5d3dd;font:11px/1.6 "Inter",sans-serif}
+.profile-avatar-preview{width:54px;height:54px;flex-basis:54px;font-size:14px}
+.workspace-manage-button{width:100%;margin-top:10px;padding:10px 11px;border:1px solid rgba(119,213,179,.3);border-radius:8px;background:rgba(105,213,173,.09);color:#a9f4d4;text-align:left;font:650 11px "Inter",sans-serif;cursor:pointer}
+.workspace-manage-button:hover{background:rgba(105,213,173,.16)}
