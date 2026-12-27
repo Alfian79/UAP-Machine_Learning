@@ -1,20 +1,17 @@
-"""FastAPI endpoints for the Shariah Stock Analytics dashboard.
+"""FastAPI endpoints for EquityLens with per-user Supabase workspaces.
 
-Uploaded DES-filtered data becomes the active dashboard dataset. The original
-project dataset is kept as a fallback and is never overwritten.
+The committed baseline dataset is shared read-only. User uploads are stored in
+private Supabase Storage and activated only inside the authenticated workspace.
 """
 from __future__ import annotations
 
 import json
 import os
 import re
-import shutil
 import tempfile
-import threading
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
-from functools import lru_cache
 from io import BytesIO
 from pathlib import Path
 from typing import Any
@@ -36,13 +33,8 @@ from src.stock_risk.inference.predictor import (
 
 BASE_DIR = Path(__file__).resolve().parents[3]
 DEFAULT_DATASET = BASE_DIR / "data" / "interim" / "filtered-stock-features-des-periode-i-2026.csv"
-ACTIVE_DIR = BASE_DIR / "data" / "active"
-ACTIVE_DATASET = ACTIVE_DIR / "active-stock-features.csv"
-ACTIVE_METADATA = ACTIVE_DIR / "active-dataset-metadata.json"
-ACTIVE_REPORT = ACTIVE_DIR / "active-filter-report.json"
 METRICS_FILE = BASE_DIR / "models" / "trained" / "comparison_metrics.json"
 FRONTEND_DIR = BASE_DIR / "frontend"
-DATA_LOCK = threading.RLock()
 
 app = FastAPI(
     title="Shariah Stock Risk API",
@@ -99,70 +91,6 @@ def require_supabase_user(authorization: str | None = Header(default=None)) -> d
 def safe_filename(value: str) -> str:
     slug = re.sub(r"[^a-zA-Z0-9]+", "-", value.strip().lower()).strip("-")
     return slug or "des-upload"
-
-
-def _write_json_atomic(path: Path, payload: dict[str, Any]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temp_path = path.with_suffix(path.suffix + ".tmp")
-    temp_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
-    os.replace(temp_path, path)
-
-
-def ensure_active_dataset() -> None:
-    """Initialize the active workspace from the committed baseline once."""
-    with DATA_LOCK:
-        if ACTIVE_DATASET.is_file():
-            return
-        if not DEFAULT_DATASET.is_file():
-            raise FileNotFoundError(f"Dataset awal tidak ditemukan: {DEFAULT_DATASET}")
-        ACTIVE_DIR.mkdir(parents=True, exist_ok=True)
-        temp_path = ACTIVE_DATASET.with_suffix(".csv.tmp")
-        shutil.copyfile(DEFAULT_DATASET, temp_path)
-        os.replace(temp_path, ACTIVE_DATASET)
-        frame = pd.read_csv(ACTIVE_DATASET, usecols=["date", "ticker"])
-        latest = pd.to_datetime(frame["date"], errors="coerce").max()
-        metadata = {
-            "dataset_name": "Dataset awal proyek",
-            "des_period_label": "DES Periode I 2026 (dataset awal)",
-            "source_type": "project_baseline",
-            "activated_at": datetime.now(timezone.utc).isoformat(),
-            "rows": int(len(frame)),
-            "total_tickers": int(frame["ticker"].nunique()),
-            "latest_data_date": latest.strftime("%Y-%m-%d") if pd.notna(latest) else None,
-            "source_stock_file": DEFAULT_DATASET.name,
-            "note": "Dataset awal proyek. Unggah CSV dan DES baru untuk menggantinya pada workspace aktif.",
-        }
-        _write_json_atomic(ACTIVE_METADATA, metadata)
-
-
-@lru_cache(maxsize=2)
-def _read_dataset_cached(path_string: str, modified_ns: int, file_size: int) -> pd.DataFrame:
-    del modified_ns, file_size
-    return pd.read_csv(path_string)
-
-
-def load_active_dataset() -> pd.DataFrame:
-    ensure_active_dataset()
-    stat = ACTIVE_DATASET.stat()
-    return _read_dataset_cached(str(ACTIVE_DATASET), stat.st_mtime_ns, stat.st_size).copy()
-
-
-def load_active_metadata() -> dict[str, Any]:
-    ensure_active_dataset()
-    if not ACTIVE_METADATA.is_file():
-        return {}
-    return json.loads(ACTIVE_METADATA.read_text(encoding="utf-8"))
-
-
-def activate_dataset(csv_path: Path, metadata: dict[str, Any], report: dict[str, Any]) -> None:
-    """Atomically switch the active dataset only after validation succeeds."""
-    ACTIVE_DIR.mkdir(parents=True, exist_ok=True)
-    temp_path = ACTIVE_DIR / "active-stock-features.csv.tmp"
-    shutil.copyfile(csv_path, temp_path)
-    os.replace(temp_path, ACTIVE_DATASET)
-    _write_json_atomic(ACTIVE_METADATA, metadata)
-    _write_json_atomic(ACTIVE_REPORT, report)
-    _read_dataset_cached.cache_clear()
 
 
 WORKSPACE_CACHE_DIR = BASE_DIR / "data" / "workspace-cache"
@@ -348,10 +276,6 @@ def store_workspace_dataset(
         },
     )
     return {**record_metadata, "dataset_id": dataset_id, "workspace_id": workspace["id"]}
-
-
-def _workspace_file_response(frame: pd.DataFrame, filename: str) -> FileResponse:
-    raise RuntimeError("Gunakan cache file workspace untuk mengunduh dataset.")
 
 
 def json_number(value: Any) -> float | None:
