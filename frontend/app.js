@@ -5,6 +5,7 @@ let activeTickers = [];
 let marketChart = null;
 let priceChart = null;
 let volatilityChart = null;
+let rsiChart = null;
 let errorChart = null;
 let classificationChart = null;
 let activePage = "overview";
@@ -70,8 +71,8 @@ document.querySelectorAll("[data-page-link]").forEach(item => {
 function setChartDefaults() {
   if (!window.Chart) return;
   Chart.defaults.color = "#a5b2c4";
-  Chart.defaults.font.family = "'Plus Jakarta Sans', sans-serif";
-  Chart.defaults.font.size = 11;
+  Chart.defaults.font.family = "'Inter', sans-serif";
+  Chart.defaults.font.size = 12;
   Chart.defaults.borderColor = "rgba(148, 163, 184, .12)";
   Chart.defaults.plugins.legend.labels.usePointStyle = true;
   Chart.defaults.plugins.legend.labels.boxWidth = 8;
@@ -83,15 +84,51 @@ function commonLineOptions(formatter = value => number(value, 0)) {
     responsive: true,
     maintainAspectRatio: false,
     interaction: { mode: "index", intersect: false },
+    animation: { duration: 420, easing: "easeOutQuart" },
     plugins: {
-      legend: { position: "bottom", labels: { color: "#aab7c8" } },
-      tooltip: { callbacks: { label: context => `${context.dataset.label}: ${formatter(context.parsed.y)}` } }
+      legend: { position: "bottom", labels: { color: "#c1ced7", padding: 18, usePointStyle: true } },
+      tooltip: {
+        mode: "index",
+        intersect: false,
+        backgroundColor: "rgba(9, 19, 30, .96)",
+        borderColor: "rgba(153, 187, 205, .28)",
+        borderWidth: 1,
+        titleColor: "#f1f6f8",
+        bodyColor: "#d0dce3",
+        padding: 12,
+        displayColors: true,
+        callbacks: { label: context => `${context.dataset.label}: ${formatter(context.parsed.y)}` }
+      }
     },
     scales: {
-      x: { grid: { display: false }, ticks: { maxTicksLimit: 8, maxRotation: 0 } },
-      y: { grid: { color: "rgba(148,163,184,.12)" }, ticks: { callback: formatter } }
+      x: { grid: { display: false }, ticks: { color: "#aebfca", maxTicksLimit: 8, maxRotation: 0 } },
+      y: { grid: { color: "rgba(148,163,184,.13)" }, ticks: { color: "#aebfca", callback: formatter } }
     }
   };
+}
+
+function chartAreaGradient(chart, topColor, bottomColor) {
+  const area = chart.chartArea;
+  if (!area) return topColor;
+  const gradient = chart.ctx.createLinearGradient(0, area.top, 0, area.bottom);
+  gradient.addColorStop(0, topColor);
+  gradient.addColorStop(1, bottomColor);
+  return gradient;
+}
+
+function median(values) {
+  const sorted = values.filter(Number.isFinite).sort((a, b) => a - b);
+  if (!sorted.length) return 0;
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+}
+
+function volatilityAnomalyFlags(values) {
+  const valid = values.filter(value => Number.isFinite(value));
+  const center = median(valid);
+  const mad = median(valid.map(value => Math.abs(value - center)));
+  const threshold = center + Math.max(3 * 1.4826 * mad, 0.05);
+  return values.map(value => Number.isFinite(value) && value > threshold);
 }
 
 async function loadWorkspace() {
@@ -142,8 +179,21 @@ function renderMarketOverview(data) {
     },
     options: {
       indexAxis: "y", responsive: true, maintainAspectRatio: false,
-      plugins: { legend: { display: false }, tooltip: { callbacks: { label: context => `Volatilitas: ${percent(context.parsed.x)}` } } },
-      scales: { x: { beginAtZero: true, grid: { color: "rgba(148,163,184,.12)" }, ticks: { callback: value => `${(value * 100).toFixed(0)}%` } }, y: { grid: { display: false } } }
+      animation: { duration: 480, easing: "easeOutQuart" },
+      interaction: { mode: "nearest", intersect: true },
+      plugins: {
+        legend: { display: false },
+        tooltip: { backgroundColor: "rgba(9,19,30,.96)", borderColor: "rgba(153,187,205,.28)", borderWidth: 1, padding: 12, callbacks: { label: context => `Volatilitas historis: ${percent(context.parsed.x)}`, afterLabel: context => context.dataIndex < 3 ? "Termasuk tiga volatilitas tertinggi pada universe aktif." : "" } }
+      },
+      onClick: (_event, elements) => {
+        if (!elements.length) return;
+        const ticker = leaders[elements[0].index]?.ticker;
+        if (!ticker) return;
+        navigate("analysis");
+        $("ticker-input").value = ticker;
+        runStockAnalysis();
+      },
+      scales: { x: { beginAtZero: true, grid: { color: "rgba(148,163,184,.13)" }, ticks: { color: "#aebfca", callback: value => `${(value * 100).toFixed(0)}%` } }, y: { grid: { display: false }, ticks: { color: "#c5d1d9" } } }
     }
   });
 }
@@ -233,20 +283,44 @@ function renderStockHistory(payload) {
 
   if (priceChart) priceChart.destroy();
   if (volatilityChart) volatilityChart.destroy();
+  if (rsiChart) rsiChart.destroy();
   const labels = rows.map(row => shortDate(row.date));
+  const closeValues = rows.map(row => row.close);
+  const volatilityValues = rows.map(row => row.vol_20d);
+  const rsiValues = rows.map(row => row.rsi_14);
+  const anomalies = volatilityAnomalyFlags(volatilityValues);
   priceChart = new Chart($("priceChart"), {
     type: "line",
     data: { labels, datasets: [
-      { label: "Harga penutupan", data: rows.map(row => row.close), borderColor: "#5bc6a5", backgroundColor: "rgba(91,198,165,.12)", fill: true, pointRadius: 0, borderWidth: 2, tension: .22, spanGaps: true },
-      { label: "SMA 20", data: rows.map(row => row.sma_20), borderColor: "#e2ae69", pointRadius: 0, borderWidth: 1.4, tension: .2, spanGaps: true },
-      { label: "SMA 50", data: rows.map(row => row.sma_50), borderColor: "#829bd7", pointRadius: 0, borderWidth: 1.4, tension: .2, spanGaps: true }
+      { label: "Harga penutupan", data: closeValues, borderColor: "#72dfb7", backgroundColor: context => chartAreaGradient(context.chart, "rgba(105,218,174,.28)", "rgba(105,218,174,.015)"), fill: true, pointRadius: 0, pointHoverRadius: 4, pointHoverBackgroundColor: "#b2f3d8", borderWidth: 2.2, tension: .2, spanGaps: true },
+      { label: "SMA 20", data: rows.map(row => row.sma_20), borderColor: "#efbd72", pointRadius: 0, pointHoverRadius: 3, borderWidth: 1.5, tension: .2, spanGaps: true },
+      { label: "SMA 50", data: rows.map(row => row.sma_50), borderColor: "#9bbbe8", pointRadius: 0, pointHoverRadius: 3, borderWidth: 1.5, tension: .2, spanGaps: true }
     ]},
     options: commonLineOptions(value => rupiah(value))
   });
   volatilityChart = new Chart($("volatilityChart"), {
     type: "line",
-    data: { labels, datasets: [{ label: "Volatilitas 20D", data: rows.map(row => row.vol_20d), borderColor: "#dca56a", backgroundColor: "rgba(220,165,106,.12)", fill: true, pointRadius: 0, borderWidth: 2, tension: .2, spanGaps: true }] },
+    data: { labels, datasets: [{ label: "Volatilitas 20D", data: volatilityValues, borderColor: "#efbd72", backgroundColor: context => chartAreaGradient(context.chart, "rgba(239,189,114,.25)", "rgba(239,189,114,.015)"), fill: true, pointRadius: context => anomalies[context.dataIndex] ? 4 : 0, pointHoverRadius: 5, pointBackgroundColor: context => anomalies[context.dataIndex] ? "#ef9187" : "#efbd72", pointBorderColor: "#101d2a", pointBorderWidth: 1.5, borderWidth: 2, tension: .2, spanGaps: true }] },
     options: commonLineOptions(value => percent(value))
+  });
+  rsiChart = new Chart($("rsiChart"), {
+    type: "line",
+    data: { labels, datasets: [
+      { label: "RSI 14", data: rsiValues, borderColor: "#72dfb7", backgroundColor: "rgba(114,223,183,.08)", fill: false, pointRadius: context => Number.isFinite(context.raw) && (context.raw >= 70 || context.raw <= 30) ? 3 : 0, pointHoverRadius: 5, pointBackgroundColor: context => context.raw >= 70 ? "#efbd72" : context.raw <= 30 ? "#9bbbe8" : "#72dfb7", borderWidth: 2, tension: .18, spanGaps: true },
+      { label: "Batas overbought (70)", data: labels.map(() => 70), borderColor: "rgba(239,189,114,.72)", borderDash: [5, 5], pointRadius: 0, borderWidth: 1, fill: { target: 2, above: "rgba(239,189,114,.08)", below: "rgba(239,189,114,.08)" } },
+      { label: "Batas oversold (30)", data: labels.map(() => 30), borderColor: "rgba(155,187,232,.72)", borderDash: [5, 5], pointRadius: 0, borderWidth: 1 }
+    ]},
+    options: {
+      ...commonLineOptions(value => number(value, 0)),
+      scales: {
+        ...commonLineOptions(value => number(value, 0)).scales,
+        y: { min: 0, max: 100, grid: { color: "rgba(148,163,184,.13)" }, ticks: { stepSize: 20, color: "#aebfca" } }
+      },
+      plugins: {
+        ...commonLineOptions(value => number(value, 0)).plugins,
+        tooltip: { ...commonLineOptions(value => number(value, 0)).plugins.tooltip, callbacks: { label: context => `${context.dataset.label}: ${context.parsed.y === null ? "—" : number(context.parsed.y, 1)}` } }
+      }
+    }
   });
 }
 
