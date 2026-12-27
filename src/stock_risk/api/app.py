@@ -168,6 +168,8 @@ def _storage_object(path: str, token: str) -> bytes:
     result = supabase_user_request(
         f"/storage/v1/object/{STORAGE_BUCKET}/{safe_path}", token
     )
+    if isinstance(result, (dict, list)):
+        return json.dumps(result, ensure_ascii=False).encode("utf-8")
     if not isinstance(result, bytes):
         raise HTTPException(status_code=502, detail="Supabase Storage mengembalikan file yang tidak valid.")
     return result
@@ -245,11 +247,29 @@ def store_workspace_dataset(
     report_object = f"{base}/filter-report.json"
 
     # Upload every object before changing the active pointer. A failed upload leaves the old dataset active.
-    _upload_storage_object(filtered_object, filtered_path.read_bytes(), "text/csv", token)
-    _upload_storage_object(raw_object, raw_stock, "text/csv", token)
-    des_mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" if des_extension == ".xlsx" else "application/vnd.ms-excel"
-    _upload_storage_object(des_object, des_file, des_mime, token)
-    _upload_storage_object(report_object, json.dumps(report, ensure_ascii=False).encode("utf-8"), "application/json", token)
+    objects = [
+        (filtered_object, filtered_path.read_bytes(), "text/csv"),
+        (raw_object, raw_stock, "text/csv"),
+        (des_object, des_file, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" if des_extension == ".xlsx" else "application/vnd.ms-excel"),
+        (report_object, json.dumps(report, ensure_ascii=False).encode("utf-8"), "application/json"),
+    ]
+    if len(objects[0][1]) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="Dataset hasil filter melebihi batas penyimpanan 50 MB.")
+    uploaded_paths: list[str] = []
+    try:
+        for object_path, object_bytes, mime_type in objects:
+            _upload_storage_object(object_path, object_bytes, mime_type, token)
+            uploaded_paths.append(object_path)
+    except Exception:
+        for object_path in uploaded_paths:
+            try:
+                supabase_user_request(
+                    f"/storage/v1/object/{STORAGE_BUCKET}/{quote(object_path, safe='/')}",
+                    token, method="DELETE",
+                )
+            except HTTPException:
+                pass
+        raise
 
     record_metadata = {
         **metadata,
@@ -259,22 +279,33 @@ def store_workspace_dataset(
         "source_des_file": metadata.get("source_des_file"),
     }
     # A single Postgres RPC switches the active pointer transactionally.
-    supabase_user_request(
-        "/rest/v1/rpc/activate_workspace_dataset", token, method="POST",
-        payload={
-            "p_workspace_id": workspace["id"],
-            "p_dataset_id": dataset_id,
-            "p_uploaded_by": user["id"],
-            "p_dataset_name": metadata["dataset_name"],
-            "p_des_period_label": metadata["des_period_label"],
-            "p_stock_object_path": filtered_object,
-            "p_des_object_path": des_object,
-            "p_row_count": metadata["rows"],
-            "p_ticker_count": metadata["total_tickers"],
-            "p_latest_data_date": metadata["latest_data_date"],
-            "p_metadata": record_metadata,
-        },
-    )
+    try:
+        supabase_user_request(
+            "/rest/v1/rpc/activate_workspace_dataset", token, method="POST",
+            payload={
+                "p_workspace_id": workspace["id"],
+                "p_dataset_id": dataset_id,
+                "p_uploaded_by": user["id"],
+                "p_dataset_name": metadata["dataset_name"],
+                "p_des_period_label": metadata["des_period_label"],
+                "p_stock_object_path": filtered_object,
+                "p_des_object_path": des_object,
+                "p_row_count": metadata["rows"],
+                "p_ticker_count": metadata["total_tickers"],
+                "p_latest_data_date": metadata["latest_data_date"],
+                "p_metadata": record_metadata,
+            },
+        )
+    except Exception:
+        for object_path in uploaded_paths:
+            try:
+                supabase_user_request(
+                    f"/storage/v1/object/{STORAGE_BUCKET}/{quote(object_path, safe='/')}",
+                    token, method="DELETE",
+                )
+            except HTTPException:
+                pass
+        raise
     return {**record_metadata, "dataset_id": dataset_id, "workspace_id": workspace["id"]}
 
 
