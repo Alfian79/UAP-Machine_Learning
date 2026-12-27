@@ -80,40 +80,12 @@ document.querySelectorAll("[data-page-link]").forEach(item => {
 });
 
 const accountTrigger = $("account-trigger");
-const accountMenu = $("account-menu");
-const workspaceTrigger = $("workspace-trigger");
-const workspaceMenu = $("workspace-menu");
-function closeTopMenus() {
-  accountTrigger?.setAttribute("aria-expanded", "false");
-  accountMenu?.classList.add("hidden");
-  workspaceTrigger?.setAttribute("aria-expanded", "false");
-  workspaceMenu?.classList.add("hidden");
-}
-accountTrigger?.addEventListener("click", event => {
-  event.stopPropagation();
-  const opening = accountTrigger.getAttribute("aria-expanded") !== "true";
-  closeTopMenus();
-  accountTrigger.setAttribute("aria-expanded", String(opening));
-  accountMenu.classList.toggle("hidden", !opening);
-});
-workspaceTrigger?.addEventListener("click", event => {
-  event.stopPropagation();
-  const opening = workspaceTrigger.getAttribute("aria-expanded") !== "true";
-  closeTopMenus();
-  workspaceTrigger.setAttribute("aria-expanded", String(opening));
-  workspaceMenu.classList.toggle("hidden", !opening);
-  if (opening) loadWorkspaceList();
-});
+const accountMenuWrap = $("account-menu-wrap");
+function closeTopMenus() { accountMenuWrap?.removeAttribute("open"); }
 document.addEventListener("click", event => {
-  if (!event.target.closest(".account-menu-wrap") && !event.target.closest(".workspace-menu-wrap")) closeTopMenus();
+  if (!event.target.closest("#account-menu-wrap")) closeTopMenus();
 });
-document.addEventListener("keydown", event => {
-  if (event.key === "Escape") {
-    closeTopMenus();
-    accountTrigger?.focus();
-  }
-});
-
+document.addEventListener("keydown", event => { if (event.key === "Escape") closeTopMenus(); });
 
 function setChartDefaults() {
   if (!window.Chart) return;
@@ -537,6 +509,19 @@ $("ticker-input").addEventListener("keydown", event => { if (event.key === "Ente
 $("matrix-model").addEventListener("change", renderConfusionMatrix);
 $("filter-form").addEventListener("submit", processFilter);
 
+document.addEventListener("click", async event => {
+  const link = event.target.closest("#download-active, #filter-result a[href='/api/data/download']");
+  if (!link) return;
+  event.preventDefault();
+  try {
+    const response = await fetch("/api/data/download", { headers: authSession?.access_token ? { Authorization: "Bearer " + authSession.access_token } : {} });
+    if (!response.ok) throw new Error("Unduhan gagal (HTTP " + response.status + ").");
+    const objectUrl = URL.createObjectURL(await response.blob());
+    const anchor = document.createElement("a"); anchor.href = objectUrl; anchor.download = "active-stock-features.csv";
+    document.body.append(anchor); anchor.click(); anchor.remove(); URL.revokeObjectURL(objectUrl);
+  } catch (error) { setMessage($("filter-message"), error.message, "error"); }
+});
+
 
 function showAuthMessage(message, type = "") {
   const element = $("auth-message");
@@ -564,12 +549,8 @@ function getAvatarUrl(user, profile) {
   const googleIdentity = (user?.identities || []).find(identity => identity.provider === "google");
   const identityData = googleIdentity?.identity_data || {};
   const candidates = [
-    profile?.avatar_url,
-    metadata.avatar_url,
-    metadata.picture,
-    metadata.photo_url,
-    identityData.avatar_url,
-    identityData.picture
+    metadata.avatar_url, metadata.picture, metadata.photo_url,
+    identityData.picture, identityData.avatar_url, profile?.avatar_url
   ];
   return candidates.find(value => typeof value === "string" && /^https:\/\//i.test(value.trim())) || "";
 }
@@ -608,50 +589,21 @@ function renderAccount(profile, user) {
   applyAvatar($("account-menu").querySelector(".account-menu-avatar"), name, user, profile);
   applyAvatar($("profile-avatar-preview"), name, user, profile);
   $("account-trigger").querySelector(".account-trigger-copy strong").textContent = name;
-  $("account-trigger").querySelector(".account-trigger-copy small").textContent = "Akun terhubung";
+  $("account-trigger").querySelector(".account-trigger-copy small").textContent = user?.app_metadata?.provider === "google" ? "Google terhubung" : "Akun terhubung";
   $("menu-user-name").textContent = name;
   $("menu-user-email").textContent = user?.email || "—";
-}
-async function loadWorkspaceList() {
-  const target = $("workspace-list");
-  try {
-    const { data, error } = await supabaseClient.from("workspaces").select("id,name").order("created_at", { ascending: true });
-    if (error) throw error;
-    target.replaceChildren();
-    if (!data?.length) {
-      const empty = document.createElement("div");
-      empty.className = "workspace-menu-loading";
-      empty.textContent = "Belum ada workspace pada akun ini.";
-      target.append(empty);
-      return;
-    }
-    data.forEach((workspace, index) => {
-      const item = document.createElement("div");
-      item.className = "workspace-option" + (index === 0 ? " is-current" : "");
-      const title = document.createElement("strong");
-      title.textContent = workspace.name || "Workspace tanpa nama";
-      const detail = document.createElement("small");
-      detail.textContent = index === 0 ? "Workspace terdaftar" : "Workspace tersedia";
-      item.append(title, detail);
-      target.append(item);
-    });
-    const manage = document.createElement("button");
-    manage.type = "button";
-    manage.className = "workspace-manage-button";
-    manage.textContent = "Buka pengelolaan dataset →";
-    manage.addEventListener("click", () => {
-      closeTopMenus();
-      navigate("data");
-    });
-    target.append(manage);
-  } catch (error) {
-    target.textContent = "Workspace belum dapat dimuat: " + error.message;
-  }
 }
 async function loadUserProfile() {
   const result = await supabaseClient.from("profiles").select("id,display_name,avatar_url,created_at,updated_at").eq("id", authUser.id).maybeSingle();
   if (result.error) throw result.error;
-  userProfile = result.data || { id: authUser.id, display_name: authUser.user_metadata?.full_name || authUser.email?.split("@")[0] || "Pengguna" };
+  userProfile = result.data || { id: authUser.id };
+  const providerAvatar = getAvatarUrl(authUser, userProfile);
+  if (providerAvatar && !userProfile.avatar_url) {
+    const saved = await supabaseClient.from("profiles").update({ avatar_url: providerAvatar, updated_at: new Date().toISOString() }).eq("id", authUser.id);
+    if (saved.error) console.warn("Foto profil tetap memakai metadata Google; sinkronisasi profil gagal:", saved.error.message);
+    else userProfile.avatar_url = providerAvatar;
+  }
+  userProfile.display_name = userProfile.display_name || authUser.user_metadata?.full_name || authUser.user_metadata?.name || authUser.email?.split("@")[0] || "Pengguna";
   renderAccount(userProfile, authUser);
 }
 async function onAuthenticated(session) {
@@ -749,13 +701,15 @@ $("open-profile").addEventListener("click", () => {
   if (!authUser) { showAuthMessage("Silakan masuk kembali untuk mengelola profil.", "error"); return; }
   $("profile-display-name").value = userProfile?.display_name || authUser.user_metadata?.full_name || authUser.email?.split("@")[0] || "";
   $("profile-email").value = authUser.email || "";
+  applyAvatar($("profile-avatar-preview"), $("profile-display-name").value, authUser, userProfile);
   $("profile-message").textContent = "";
   $("profile-message").className = "auth-message";
   $("profile-modal").classList.remove("hidden");
+  $("profile-modal").style.display = "grid";
   $("profile-display-name").focus();
 });
-$("profile-close").addEventListener("click", () => $("profile-modal").classList.add("hidden"));
-$("profile-modal").addEventListener("click", event => { if (event.target === $("profile-modal")) $("profile-modal").classList.add("hidden"); });
+$("profile-close").addEventListener("click", () => { $("profile-modal").classList.add("hidden"); $("profile-modal").style.display = "none"; });
+$("profile-modal").addEventListener("click", event => { if (event.target === $("profile-modal")) { $("profile-modal").classList.add("hidden"); $("profile-modal").style.display = "none"; } });
 $("profile-form").addEventListener("submit", async event => {
   event.preventDefault();
   const button = $("profile-save");
@@ -774,7 +728,7 @@ $("profile-form").addEventListener("submit", async event => {
 
     // Sinkronkan tabel profiles jika baris milik pengguna sudah tersedia.
     const { data: profileRow, error: profileError } = await supabaseClient.from("profiles")
-      .update({ display_name, updated_at: new Date().toISOString() })
+      .update({ display_name, avatar_url: getAvatarUrl(authUser, userProfile) || userProfile?.avatar_url || null, updated_at: new Date().toISOString() })
       .eq("id", authUser.id)
       .select("id,display_name,avatar_url,created_at,updated_at")
       .maybeSingle();
@@ -798,13 +752,10 @@ $("sign-out").addEventListener("click", async () => {
   try {
     const { error } = await supabaseClient.auth.signOut({ scope: "local" });
     if (error) throw error;
-    // Tutup antarmuka sesi secara langsung; listener auth tetap menjadi pengaman sinkronisasi.
-    authSession = null;
-    authUser = null;
-    userProfile = null;
-    authReady = false;
+    authSession = null; authUser = null; userProfile = null; authReady = false;
     closeTopMenus();
     $("profile-modal").classList.add("hidden");
+    $("profile-modal").style.display = "none";
     $("auth-gate").classList.remove("hidden");
     $("auth-form").reset();
     showAuthMessage("Anda berhasil keluar dari EquityLens.", "success");
