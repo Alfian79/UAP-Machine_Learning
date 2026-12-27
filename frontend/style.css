@@ -772,3 +772,61 @@ input[type="text"], select { font-size: 14px; min-height: 48px; }
 @media (prefers-reduced-motion: reduce) {
   body::after { animation: none !important; }
 }
+
+
+/* Decorative synthetic market line in the page background.
+   It is intentionally not connected to IHSG or any live market feed. */
+.market-ambient-chart {
+  position: fixed;
+  z-index: 0;
+  pointer-events: none;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: min(68vh, 680px);
+  overflow: hidden;
+  opacity: .24;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, rgba(0,0,0,.25) 12%, #000 55%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, rgba(0,0,0,.25) 12%, #000 55%, transparent 100%);
+}
+.market-ambient-chart svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.ambient-area { stroke: none; }
+.ambient-area-green { fill: url(#ambientGreenFade); animation: ambient-green-phase 14s ease-in-out infinite; }
+.ambient-area-red { fill: url(#ambientRedFade); animation: ambient-red-phase 14s ease-in-out infinite; }
+.ambient-line, .ambient-flash {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.ambient-line { stroke-width: 2; }
+.ambient-line-green { stroke: #54e0a5; animation: ambient-green-phase 14s ease-in-out infinite; filter: drop-shadow(0 0 7px rgba(84,224,165,.72)); }
+.ambient-line-red { stroke: #ff6477; animation: ambient-red-phase 14s ease-in-out infinite; filter: drop-shadow(0 0 7px rgba(255,100,119,.7)); }
+.ambient-flash { stroke-width: 4; stroke-dasharray: 3 150; stroke-dashoffset: 0; opacity: 0; }
+.ambient-flash-green { stroke: #b7ffdc; filter: drop-shadow(0 0 9px #54e0a5) drop-shadow(0 0 20px #54e0a5); animation: ambient-green-flash 14s linear infinite; }
+.ambient-flash-red { stroke: #ffd0d5; filter: drop-shadow(0 0 9px #ff6477) drop-shadow(0 0 20px #ff6477); animation: ambient-red-flash 14s linear infinite; }
+@keyframes ambient-green-phase {
+  0%, 5%, 43%, 100% { opacity: 0; }
+  12%, 34% { opacity: 1; }
+}
+@keyframes ambient-red-phase {
+  0%, 48%, 90%, 100% { opacity: 0; }
+  56%, 82% { opacity: 1; }
+}
+@keyframes ambient-green-flash {
+  10% { opacity: 0; stroke-dashoffset: 0; }
+  15%, 25% { opacity: .95; }
+  42% { opacity: 0; stroke-dashoffset: -1400; }
+  100% { opacity: 0; }
+}
+@keyframes ambient-red-flash {
+  48% { opacity: 0; stroke-dashoffset: 0; }
+  58%, 68% { opacity: .95; }
+  88% { opacity: 0; stroke-dashoffset: -1400; }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .market-ambient-chart, .market-ambient-chart * { animation: none !important; }
+  .ambient-line-green { opacity: .35; }
+  .ambient-line-red, .ambient-flash { opacity: 0; }
+}
