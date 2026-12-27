@@ -369,13 +369,29 @@ function renderConfusionMatrix() {
   const labels = ["Rendah", "Sedang", "Tinggi"];
   const grid = document.createElement("div");
   grid.className = "matrix-grid";
+  const maxValue = Math.max(1, ...matrix.flat().map(value => Number(value) || 0));
   const cells = [["AKTUAL / PREDIKSI", ...labels], ...matrix.map((row, index) => [labels[index], ...row])];
   cells.forEach((row, rowIndex) => row.forEach((value, columnIndex) => {
     const cell = document.createElement("div");
     cell.className = "matrix-cell";
     if (rowIndex === 0) cell.classList.add("header");
     else if (columnIndex === 0) cell.classList.add("row-label");
-    else if (rowIndex - 1 === columnIndex - 1) cell.classList.add("diagonal");
+    else {
+      const actualIndex = rowIndex - 1;
+      const predictedIndex = columnIndex - 1;
+      const count = Number(value) || 0;
+      const rowTotal = matrix[actualIndex].reduce((sum, item) => sum + Number(item || 0), 0);
+      const rowShare = rowTotal ? count / rowTotal * 100 : 0;
+      const intensity = Math.sqrt(count / maxValue);
+      const alpha = (0.12 + intensity * 0.48).toFixed(3);
+      const isCorrect = actualIndex === predictedIndex;
+      cell.classList.toggle("diagonal", isCorrect);
+      cell.style.backgroundColor = isCorrect
+        ? `rgba(72, 190, 143, ${alpha})`
+        : `rgba(224, 157, 91, ${alpha})`;
+      cell.title = `Aktual: ${labels[actualIndex]} → Prediksi: ${labels[predictedIndex]} · ${integer(count)} data · ${rowShare.toFixed(1)}% dari kelas aktual`;
+      cell.setAttribute("aria-label", cell.title);
+    }
     cell.textContent = rowIndex === 0 || columnIndex === 0 ? value : integer(value);
     grid.appendChild(cell);
   }));
