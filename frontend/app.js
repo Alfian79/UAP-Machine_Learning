@@ -70,6 +70,25 @@ document.querySelectorAll("[data-page-link]").forEach(item => {
 
 function setChartDefaults() {
   if (!window.Chart) return;
+  Chart.register({
+    id: "equityLensCrosshair",
+    afterDraw(chart) {
+      const active = chart.tooltip?.getActiveElements?.();
+      if (!active || !active.length) return;
+      const x = active[0].element.x;
+      const area = chart.chartArea;
+      const ctx = chart.ctx;
+      ctx.save();
+      ctx.beginPath();
+      ctx.setLineDash([4, 5]);
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = "rgba(180, 205, 220, .48)";
+      ctx.moveTo(x, area.top);
+      ctx.lineTo(x, area.bottom);
+      ctx.stroke();
+      ctx.restore();
+    }
+  });
   Chart.defaults.color = "#a5b2c4";
   Chart.defaults.font.family = "'Inter', sans-serif";
   Chart.defaults.font.size = 12;
