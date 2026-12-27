@@ -17,25 +17,7 @@
 <!-- Decorative illustration only: synthetic market-like motion, not live price data. -->
 <div class="market-ambient-chart" aria-hidden="true">
   <canvas id="market-candle-ambient"></canvas>
-  <svg viewBox="0 0 1440 560" preserveAspectRatio="none">
-    <defs>
-      <linearGradient id="ambientGreenFade" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#54e0a5" stop-opacity=".34"/>
-        <stop offset="100%" stop-color="#54e0a5" stop-opacity="0"/>
-      </linearGradient>
-      <linearGradient id="ambientRedFade" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#ff6477" stop-opacity=".28"/>
-        <stop offset="100%" stop-color="#ff6477" stop-opacity="0"/>
-      </linearGradient>
-    </defs>
-    <path class="ambient-area ambient-area-green" d="M0 420 L90 390 170 405 260 330 350 350 440 290 530 315 620 250 710 270 800 190 890 215 980 150 1070 172 1160 105 1250 130 1350 55 1440 78 V560 H0 Z"/>
-    <path class="ambient-area ambient-area-red" d="M0 105 L90 130 170 95 260 175 350 150 440 225 530 195 620 280 710 255 800 335 890 310 980 390 1070 360 1160 435 1250 410 1350 490 1440 465 V560 H0 Z"/>
-    <path class="ambient-line ambient-line-green" d="M0 420 L90 390 170 405 260 330 350 350 440 290 530 315 620 250 710 270 800 190 890 215 980 150 1070 172 1160 105 1250 130 1350 55 1440 78"/>
-    <path class="ambient-line ambient-line-red" d="M0 105 L90 130 170 95 260 175 350 150 440 225 530 195 620 280 710 255 800 335 890 310 980 390 1070 360 1160 435 1250 410 1350 490 1440 465"/>
-    <path class="ambient-flash ambient-flash-green" d="M0 420 L90 390 170 405 260 330 350 350 440 290 530 315 620 250 710 270 800 190 890 215 980 150 1070 172 1160 105 1250 130 1350 55 1440 78"/>
-    <path class="ambient-flash ambient-flash-red" d="M0 105 L90 130 170 95 260 175 350 150 440 225 530 195 620 280 710 255 800 335 890 310 980 390 1070 360 1160 435 1250 410 1350 490 1440 465"/>
-  </svg>
-</div>
+  </div>
 <div class="app-shell">
   <div class="app-topnav">
     <div class="topnav-main">
@@ -96,41 +78,7 @@
         <span class="date-chip" id="overview-date">DATA AS OF —</span>
       </div>
 
-      <article class="panel ihsg-panel">
-        <div class="panel-heading">
-          <div><div class="panel-kicker">INDONESIA MARKET INDEX</div><h3>Pergerakan IHSG</h3><p>Grafik indeks pasar Indonesia dari TradingView. Candle hijau dan merah mengikuti pergerakan pasar yang ditampilkan penyedia data.</p></div>
-          <span class="panel-tag">IDX · COMPOSITE</span>
-        </div>
-        <div class="ihsg-chart-frame">
-          <div class="tradingview-widget-container">
-            <div class="tradingview-widget-container__widget"></div>
-            <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js" async>
-            {
-              "allow_symbol_change": false,
-              "calendar": false,
-              "details": false,
-              "hide_side_toolbar": true,
-              "hide_top_toolbar": false,
-              "hide_legend": false,
-              "hide_volume": true,
-              "interval": "D",
-              "locale": "id",
-              "save_image": false,
-              "style": "1",
-              "symbol": "IDX:COMPOSITE",
-              "theme": "dark",
-              "timezone": "Asia/Jakarta",
-              "backgroundColor": "rgba(8,16,26,1)",
-              "gridColor": "rgba(148,163,184,0.08)",
-              "withdateranges": true,
-              "range": "6M",
-              "autosize": true
-            }
-            </script>
-          </div>
-        </div>
-        <p class="ihsg-credit">Grafik dan data pasar disediakan oleh <a href="https://www.tradingview.com/symbols/IDX-COMPOSITE/" target="_blank" rel="noopener noreferrer">TradingView · IDX Composite</a>.</p>
-      </article>
+
 
       <div class="stats-grid">
         <article class="stat-card accent-card"><div class="stat-top"><span>SAHAM DALAM UNIVERSE</span><span class="stat-glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18M5 7V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v2M5 7v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7"/><path d="M9 12h6M9 16h6"/></svg></span></div><div class="stat-value" id="total-stocks">—</div><div class="stat-foot">Ticker unik pada dataset aktif</div></article>
