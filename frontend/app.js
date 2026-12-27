@@ -522,183 +522,73 @@ navigate(PAGE_COPY[requestedPage] ? requestedPage : "overview");
 initializeDashboard();
 
 
-/* Synthetic candle animation for visual atmosphere only; never represents IHSG or a ticker. */
-(function initAmbientCandles() {
-  const canvas = document.getElementById("market-candle-ambient");
-  if (!canvas) return;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-
-  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let width = 0;
-  let height = 0;
-  let frameId = 0;
-  let lastTime = 0;
-  const phaseDuration = 6200;
-  const pauseDuration = 650;
-  const candleCount = 34;
-
-  function resize() {
-    const rect = canvas.getBoundingClientRect();
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    width = Math.max(1, rect.width);
-    height = Math.max(1, rect.height);
-    canvas.width = Math.round(width * dpr);
-    canvas.height = Math.round(height * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+/* Decorative synthetic candles and independent neon arrow/light layers. */
+(function initAmbientCandles(){
+ const canvas=document.getElementById("market-candle-ambient");if(!canvas)return;
+ const ctx=canvas.getContext("2d");if(!ctx)return;
+ const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+ const s={w:0,h:0,start:0,direction:"down",arrows:[],lights:[]};
+ const cycle=7800;let candles=[],count=0;
+ function rand(a,b){return a+Math.random()*(b-a)}
+ function resize(){
+  const dpr=Math.min(window.devicePixelRatio||1,2);s.w=innerWidth;s.h=innerHeight;
+  canvas.width=Math.round(s.w*dpr);canvas.height=Math.round(s.h*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);
+  s.arrows=Array.from({length:Math.max(16,Math.round(s.w/82))},()=>({x:rand(-s.w*.1,s.w*1.1),y:rand(-s.h,s.h),size:rand(22,68),speed:rand(28,90),drift:rand(-24,24),angle:rand(-.25,.25),hue:Math.random()>.5?"red":"green",alpha:rand(.28,.76)}));
+  s.lights=Array.from({length:7},()=>({x:rand(-s.w,s.w),y:rand(0,s.h),width:rand(130,330),speed:rand(65,155),angle:rand(-.48,.48),hue:Math.random()>.5?"red":"green",alpha:rand(.18,.38)}));
+ }
+ function makeCandles(dir){
+  const first=dir==="down"?s.h*.035:s.h*.965,last=dir==="down"?s.h*.965:s.h*.035;
+  return Array.from({length:count},(_,i)=>{
+   const center=first+(last-first)*i/(count-1)+Math.sin(i*.9)*s.h*.045+rand(-s.h*.018,s.h*.018);
+   const body=rand(Math.max(22,s.h*.035),Math.max(40,s.h*.09));
+   const green=dir==="up"?Math.random()>.22:Math.random()<.22;
+   const open=center+(green?body*.5:-body*.5),close=center+(green?-body*.5:body*.5),wick=rand(s.h*.02,s.h*.06);
+   return{open,close,high:Math.min(open,close)-wick,low:Math.max(open,close)+wick};
+  });
+ }
+ function begin(now){s.direction=s.direction==="down"?"up":"down";s.start=now;count=Math.max(25,Math.min(72,Math.round(s.w/23)));candles=makeCandles(s.direction)}
+ function arrow(x,y,size,angle,hue,alpha){
+  const color=hue==="red"?"#ff244d":"#20f5a0";ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.globalAlpha=alpha;
+  ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=Math.max(3,size*.13);ctx.lineCap="round";ctx.lineJoin="round";ctx.shadowColor=color;ctx.shadowBlur=size*.85;
+  ctx.beginPath();ctx.moveTo(0,-size*.48);ctx.lineTo(0,size*.17);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(-size*.36,-size*.06);ctx.lineTo(0,size*.36);ctx.lineTo(size*.36,-size*.06);ctx.closePath();ctx.fill();ctx.restore();
+ }
+ function background(now){
+  const pulse=.7+.3*Math.sin(now/430);
+  const wash=ctx.createRadialGradient(s.w*.5,s.h*.5,0,s.w*.5,s.h*.5,s.w*.8);
+  wash.addColorStop(0,"rgba(22,55,67,.13)");wash.addColorStop(1,"rgba(3,9,17,0)");ctx.fillStyle=wash;ctx.fillRect(0,0,s.w,s.h);
+  s.lights.forEach(l=>{
+   const x=((l.x+now/1000*l.speed)%(s.w+l.width*2))-l.width;
+   const c=l.hue==="red"?"rgba(255,28,65,"+(l.alpha*pulse)+")":"rgba(20,255,153,"+(l.alpha*pulse)+")";
+   ctx.save();ctx.translate(x,l.y);ctx.rotate(l.angle);
+   const g=ctx.createLinearGradient(-l.width,0,l.width,0);g.addColorStop(0,"rgba(255,255,255,0)");g.addColorStop(.5,c);g.addColorStop(1,"rgba(255,255,255,0)");
+   ctx.fillStyle=g;ctx.shadowColor=l.hue==="red"?"#ff244d":"#20f5a0";ctx.shadowBlur=42;ctx.fillRect(-l.width,-3,l.width*2,7);ctx.restore();
+  });
+ }
+ function drawCandles(progress){
+  const visible=Math.max(1,Math.ceil(progress*count)),spacing=s.w/count,bodyW=Math.max(9,Math.min(24,spacing*.72)),down=s.direction==="down";
+  const color=down?"#ff244d":"#20f5a0",glow=down?"rgba(255,28,65,.98)":"rgba(20,255,153,.98)",pts=[];
+  for(let i=0;i<visible;i++){
+   const c=candles[i],x=i*spacing+spacing*.5,reveal=Math.min(1,Math.max(0,progress*count-i)),offset=(1-reveal)*(down?-s.h*.12:s.h*.12);
+   const o=c.open+offset,cl=c.close+offset,hi=c.high+offset,lo=c.low+offset;pts.push({x,y:cl});
+   ctx.save();ctx.globalAlpha=.82+.18*reveal;ctx.strokeStyle=color;ctx.fillStyle=color;ctx.shadowColor=glow;ctx.shadowBlur=30;ctx.lineWidth=Math.max(2.5,bodyW*.22);
+   ctx.beginPath();ctx.moveTo(x,hi);ctx.lineTo(x,lo);ctx.stroke();
+   const top=Math.min(o,cl),bh=Math.max(11,Math.abs(cl-o));ctx.fillRect(x-bodyW/2,top,bodyW,bh);
+   ctx.globalAlpha*=.24;ctx.shadowBlur=42;ctx.fillRect(x-bodyW*.95,top-3,bodyW*1.9,bh+6);ctx.restore();
   }
-
-  function makeCandles(direction) {
-    let close = height * (direction === "up" ? .68 : .27);
-    const step = height * .009;
-    return Array.from({ length: candleCount }, (_, index) => {
-      const wave = Math.sin(index * 1.73) * height * .025;
-      const drift = (direction === "up" ? -1 : 1) * step * (0.75 + (index % 5) * .22);
-      const open = close + (Math.sin(index * 2.31) * height * .025);
-      close = Math.max(height * .12, Math.min(height * .86, close + drift + wave * .16));
-      const high = Math.min(open, close) - height * (.018 + (index % 4) * .006);
-      const low = Math.max(open, close) + height * (.018 + (index % 3) * .007);
-      return { x: index, open, close, high, low };
-    });
-  }
-
-  let candles = [];
-  let phase = "down";
-  let phaseStarted = 0;
-  let cycleStarted = 0;
-  let phaseIndex = 0;
-  function resetPhase(now) {
-    phase = phaseIndex % 2 === 0 ? "down" : "up";
-    candles = makeCandles(phase);
-    phaseStarted = now;
-    phaseIndex += 1;
-  }
-
-  function drawArrow(x, y, color, direction) {
-    ctx.save();
-    ctx.shadowColor = color;
-    ctx.shadowBlur = 22;
-    ctx.strokeStyle = color;
-    ctx.fillStyle = color;
-    ctx.lineWidth = 2.6;
-    ctx.beginPath();
-    if (direction === "down") {
-      ctx.moveTo(x, y - 24); ctx.lineTo(x, y + 12);
-      ctx.moveTo(x - 8, y + 3); ctx.lineTo(x, y + 12); ctx.lineTo(x + 8, y + 3);
-    } else {
-      ctx.moveTo(x, y + 24); ctx.lineTo(x, y - 12);
-      ctx.moveTo(x - 8, y - 3); ctx.lineTo(x, y - 12); ctx.lineTo(x + 8, y - 3);
-    }
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  function draw(now) {
-    if (!width || !height) resize();
-    ctx.clearRect(0, 0, width, height);
-    const elapsed = now - phaseStarted;
-    const progress = reducedMotion ? 1 : Math.min(1, elapsed / phaseDuration);
-    const visible = Math.max(1, Math.ceil(progress * candleCount));
-    const color = phase === "down" ? "#ff405b" : "#35e39a";
-    const glow = phase === "down" ? "rgba(255,45,78,.55)" : "rgba(42,239,158,.55)";
-    const left = width * .035;
-    const usable = width * .93;
-    const spacing = usable / candleCount;
-    const candleWidth = Math.max(3, Math.min(10, spacing * .48));
-    const points = [];
-
-    // Very subtle horizontal guide lines.
-    ctx.save();
-    ctx.strokeStyle = "rgba(160,185,205,.055)";
-    ctx.lineWidth = 1;
-    for (let row = 1; row < 5; row++) {
-      const y = height * row / 5;
-      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke();
-    }
-    ctx.restore();
-
-    for (let i = 0; i < visible; i++) {
-      const candle = candles[i];
-      const x = left + i * spacing + spacing / 2;
-      const reveal = Math.min(1, Math.max(0, progress * candleCount - i));
-      const yOffset = (1 - reveal) * (phase === "down" ? -height * .08 : height * .08);
-      const open = candle.open + yOffset;
-      const close = candle.close + yOffset;
-      const high = candle.high + yOffset;
-      const low = candle.low + yOffset;
-      points.push({ x, y: close });
-
-      ctx.save();
-      ctx.shadowColor = glow;
-      ctx.shadowBlur = i === visible - 1 ? 24 : 11;
-      ctx.strokeStyle = color;
-      ctx.fillStyle = color;
-      ctx.globalAlpha = .78 + reveal * .22;
-      ctx.lineWidth = Math.max(1.2, candleWidth * .22);
-      ctx.beginPath(); ctx.moveTo(x, high); ctx.lineTo(x, low); ctx.stroke();
-      const bodyTop = Math.min(open, close);
-      const bodyHeight = Math.max(3, Math.abs(close - open));
-      ctx.fillRect(x - candleWidth / 2, bodyTop, candleWidth, bodyHeight);
-      ctx.restore();
-    }
-
-    if (points.length > 1) {
-      ctx.save();
-      ctx.beginPath();
-      points.forEach((point, index) => index ? ctx.lineTo(point.x, point.y) : ctx.moveTo(point.x, point.y));
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 2;
-      ctx.shadowColor = glow;
-      ctx.shadowBlur = 15;
-      ctx.globalAlpha = .9;
-      ctx.stroke();
-      ctx.restore();
-
-      const tip = points[points.length - 1];
-      const pulse = .65 + Math.sin(now / 170) * .25;
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(tip.x, tip.y, 4 + pulse * 3, 0, Math.PI * 2);
-      ctx.fillStyle = "#fff";
-      ctx.shadowColor = color;
-      ctx.shadowBlur = 24;
-      ctx.globalAlpha = pulse;
-      ctx.fill();
-      ctx.restore();
-
-      if (progress > .88) {
-        const arrowY = phase === "down" ? Math.min(height * .88, tip.y + 42) : Math.max(height * .12, tip.y - 42);
-        drawArrow(tip.x, arrowY, color, phase);
-      }
-    }
-
-    // A soft scanning flare follows the newest candle from left to right.
-    if (!reducedMotion && points.length) {
-      const tip = points[points.length - 1];
-      const beam = ctx.createLinearGradient(tip.x - 70, 0, tip.x + 16, 0);
-      beam.addColorStop(0, "rgba(255,255,255,0)");
-      beam.addColorStop(.8, glow);
-      beam.addColorStop(1, "rgba(255,255,255,0)");
-      ctx.fillStyle = beam;
-      ctx.globalAlpha = .28;
-      ctx.fillRect(tip.x - 70, 0, 86, height);
-      ctx.globalAlpha = 1;
-    }
-  }
-
-  function animate(now) {
-    if (!phaseStarted) resetPhase(now);
-    if (!reducedMotion && now - phaseStarted > phaseDuration + pauseDuration) resetPhase(now);
-    draw(now);
-    if (!reducedMotion) frameId = window.requestAnimationFrame(animate);
-  }
-
-  resize();
-  window.addEventListener("resize", resize, { passive: true });
-  if (reducedMotion) {
-    resetPhase(0);
-    draw(0);
-  } else {
-    frameId = window.requestAnimationFrame(animate);
-  }
+  if(pts.length>1){ctx.save();ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.strokeStyle=down?"rgba(255,100,125,.98)":"rgba(111,255,190,.98)";ctx.lineWidth=3.8;ctx.shadowColor=color;ctx.shadowBlur=32;ctx.stroke();ctx.restore()}
+ }
+ function drawArrows(dt,now){
+  s.arrows.forEach(a=>{a.y+=a.speed*dt;a.x+=a.drift*dt;if(a.y>s.h+100){a.y=-rand(50,s.h*.4);a.x=rand(0,s.w)}if(a.x<-100)a.x=s.w+70;if(a.x>s.w+100)a.x=-70;
+   arrow(a.x,a.y,a.size,a.angle+Math.sin(now/620+a.x)*.08,a.hue,a.alpha)
+  });
+ }
+ function render(now){
+  ctx.clearRect(0,0,s.w,s.h);background(now);
+  const progress=reduced?1:Math.min(1,(now-s.start)/cycle);drawCandles(progress);drawArrows(1/60,now);
+ }
+ function animate(now){if(!s.start)begin(now);if(!reduced&&now-s.start>cycle+550)begin(now);render(now);if(!reduced)requestAnimationFrame(animate)}
+ resize();window.addEventListener("resize",resize,{passive:true});
+ if(reduced){count=Math.max(25,Math.min(72,Math.round(s.w/23)));candles=makeCandles("down");render(0)}
+ else requestAnimationFrame(animate);
 })();
