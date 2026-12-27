@@ -1110,3 +1110,8 @@ canvas:not(#market-candle-ambient) { position: relative; z-index: 1; }
 .profile-card small { display: block; font-size: 12px; color: #b7c7d1; overflow-wrap: anywhere; }
 .visually-hidden { position: absolute !important; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
 .app-shell .matrix-container .matrix-cell:not(.header):not(.row-label) { font-family: "Inter", system-ui, sans-serif !important; }
+
+/* Logo lensa: tanpa kotak, warna mengikuti aksen mint dashboard. */
+.brand-logo { width: 38px; height: 38px; flex: 0 0 38px; filter: drop-shadow(0 0 8px rgba(114,223,183,.35)); }
+.brand-copy strong span { color: var(--mint); }
+.topnav-brand, .auth-brand { align-items: center; gap: 11px; }
