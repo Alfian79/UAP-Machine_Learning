@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://rsms.me/inter/inter.css">
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/style.css?v=20261228b">
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body>
@@ -177,6 +177,8 @@
             <div class="forecast-interpretation" id="forecast-interpretation">Jalankan analisis untuk melihat interpretasi hasil model.</div>
           </article>
         </div>
+        <article class="panel"><div class="panel-heading"><div><div class="panel-kicker">EXPLAINABLE AI</div><h3>Fitur paling berpengaruh</h3><p>Perubahan prediksi saat satu fitur diganti nilai rata-rata training (occlusion). Positif berarti fitur itu menaikkan estimasi volatilitas.</p></div></div>
+          <div class="stock-bottom-grid"><div><div class="panel-kicker">LSTM</div><div class="indicator-list" id="lstm-importance"></div></div><div><div class="panel-kicker">GRU</div><div class="indicator-list" id="gru-importance"></div></div></div></article>
         <div class="insight-banner warning-banner"><span class="insight-mark">!</span><div><strong>Batasan prediksi</strong><p>Model menggunakan bobot training yang tersedia dan data historis 30 hari valid untuk memperkirakan volatilitas 5 hari bursa berikutnya. Mengganti dataset tidak otomatis melatih ulang model. Hasil bukan rekomendasi investasi.</p></div></div>
       </div>
     </section>
@@ -191,6 +193,10 @@
       <div class="metrics-grid">
         <article class="panel chart-panel"><div class="panel-heading"><div><div class="panel-kicker">REGRESSION METRICS</div><h3>Kesalahan prediksi</h3><p>MAE dan RMSE; nilai lebih rendah menunjukkan error lebih kecil.</p></div></div><div class="chart-wrap"><canvas id="errorChart"></canvas></div></article>
         <article class="panel chart-panel"><div class="panel-heading"><div><div class="panel-kicker">RISK CLASSIFICATION</div><h3>Kualitas klasifikasi</h3><p>Accuracy, precision, recall, dan Macro F1.</p></div></div><div class="chart-wrap"><canvas id="classificationChart"></canvas></div></article>
+      </div>
+      <div class="metrics-grid">
+        <article class="panel chart-panel"><div class="panel-heading"><div><div class="panel-kicker">TRAINING CURVE</div><h3>LSTM</h3><p>Loss per epoch. Early stopping memakai bobot dengan validation loss terendah.</p></div></div><div class="chart-wrap"><canvas id="lstmHistoryChart"></canvas></div></article>
+        <article class="panel chart-panel"><div class="panel-heading"><div><div class="panel-kicker">TRAINING CURVE</div><h3>GRU</h3><p>Loss per epoch. Early stopping memakai bobot dengan validation loss terendah.</p></div></div><div class="chart-wrap"><canvas id="gruHistoryChart"></canvas></div></article>
       </div>
       <article class="panel confusion-panel"><div class="panel-heading"><div><div class="panel-kicker">CLASSIFICATION DETAIL</div><h3>Confusion matrix</h3><p>Baris menunjukkan kelas aktual, kolom menunjukkan kelas prediksi.</p></div><select id="matrix-model" class="small-select"><option value="lstm">LSTM</option><option value="gru">GRU</option></select></div><div id="confusion-matrix" class="matrix-container"></div><p class="chart-note">Nilai diagonal menunjukkan jumlah prediksi yang sesuai dengan kelas aktual. Kesalahan antar kelas menunjukkan area yang perlu diperhatikan.</p></article>
     </section>
@@ -223,6 +229,6 @@
   </main>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
-<script src="/static/app.js?v=workspace-isolation-20261228"></script>
+<script src="/static/app.js?v=20261228b"></script>
 </body>
 </html>

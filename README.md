@@ -1,105 +1,128 @@
-# EquityLens — Shariah Stock Volatility Analytics
+# EquityLens — Shariah Stock Volatility Forecasting and Risk Classification
 
-Proyek Ujian Akhir Praktikum Machine Learning — Informatics Laboratory, Universitas Muhammadiyah Malang.
+Proyek Ujian Akhir Praktikum Machine Learning, Informatics Laboratory, Universitas Muhammadiyah Malang.
 
-EquityLens adalah dashboard analisis risiko volatilitas saham Indonesia yang menggabungkan data universe saham berbasis dokumen Daftar Efek Syariah (DES) OJK dengan model Deep Learning LSTM dan GRU.
+**Dino Alfian Zamri — 202310370311329** · Data tabular (numerik, runtun waktu)
 
-## Fitur aplikasi
+## Live Demo
 
-- **Market Overview**: jumlah saham, observasi historis, tanggal data terakhir, median volatilitas, dan saham dengan volatilitas historis tertinggi.
-- **Stock Analysis**: pencarian ticker manual, validasi kode saham, grafik harga penutupan, SMA 20/50, volatilitas historis 20 hari, RSI, volume, dan estimasi volatilitas 5 hari bursa menggunakan LSTM serta GRU.
-- **Model Performance**: perbandingan MAE/RMSE, metrik klasifikasi risiko, dan confusion matrix.
-- **Data Workspace**: unggah dataset saham CSV dan workbook DES XLSX/XLS. Hasil filter disimpan pada Supabase Storage privat dan diaktifkan hanya untuk workspace pengguna yang mengunggahnya.
-- **Profil akun**: nama profil dapat diperbarui, foto Google dipakai jika identitas Google terhubung, dan foto profil dapat diunggah sendiri (PNG/JPG/WEBP, maksimal 2 MB).
-- **Unduh dataset aktif**: dataset yang sedang digunakan tetap dapat diunduh untuk audit atau pengolahan lanjutan.
+Link: _akan diisi setelah deploy_
 
-## Teknologi
+## Deskripsi Proyek
 
-- Python, pandas, NumPy
-- TensorFlow / Keras (LSTM dan GRU)
-- FastAPI
-- HTML, CSS, JavaScript, Chart.js
+**Latar belakang.** Investor saham syariah perlu mengetahui seberapa besar harga suatu saham cenderung berfluktuasi, bukan hanya harganya saat ini.
 
-## Menjalankan aplikasi secara lokal
+**Tujuan.**
+1. Memperkirakan volatilitas tahunan saham untuk 5 hari bursa berikutnya.
+2. Mengelompokkan hasilnya menjadi risiko Rendah, Sedang, atau Tinggi.
+3. Membandingkan model LSTM dan GRU pada data dan periode uji yang sama.
+4. Menyediakan aplikasi web multi-pengguna dengan workspace terpisah per akun.
 
-Aktifkan virtual environment dan instal dependensi:
+## Dataset
 
-```powershell
+- **Sumber:** [IDX Stock Features — Aethereal Data](https://dataset.aethereal.top/datasets/idx-stock-features), lisensi CC BY 4.0, diturunkan dari data harian Yahoo Finance.
+- **Data yang dipakai:** 190.579 baris, 19 kolom, 73 saham, 2 Januari 2015 sampai 15 Desember 2026, setelah disaring dengan Daftar Efek Syariah (DES) OJK.
+- **Augmentasi:** tidak dipakai, karena jumlah data sudah memenuhi syarat.
+- **Sitasi:** Aethereal (2026). IDX Stock Features [Data set]. Aethereal Data.
+
+## Preprocessing
+
+- 14 fitur: return 1/5/20 hari, volatilitas 20 hari, RSI, drawdown, beta, korelasi, relative strength, rasio harga terhadap SMA 20/50/200, log volume, dan log nilai transaksi.
+- Target: volatilitas terealisasi 5 hari berikutnya, `sqrt(252/5 × Σ return²)`.
+- Jendela input 30 hari per saham.
+- Pembagian kronologis: training 121.355 sampel (sampai April 2023), validation 30.639 (sampai Februari 2025), test 31.068 (sampai Desember 2026).
+- Scaler dan batas kelas risiko (kuantil 1/3 = 0,2416 dan 2/3 = 0,4161) dihitung **hanya dari data training**.
+
+## Model
+
+| Bagian | Isi |
+|---|---|
+| Lapisan rekuren | LSTM 64 unit atau GRU 64 unit |
+| Regularisasi | Dropout 0,2 |
+| Dense | 32 unit, ReLU |
+| Output | 1 unit, softplus (hasil selalu positif) |
+| Loss dan optimizer | Huber, Adam 0,001 |
+| Callback | ModelCheckpoint, EarlyStopping (patience 6), ReduceLROnPlateau |
+
+## Hasil dan Analisis
+
+| Model | MAE | RMSE | Accuracy | Precision (macro) | Recall (macro) | F1 (macro) |
+|---|---|---|---|---|---|---|
+| LSTM | **0,1839** | **0,2824** | 0,5076 | **0,5807** | 0,4975 | 0,4912 |
+| GRU | 0,1873 | 0,2858 | **0,5144** | 0,5720 | **0,5032** | **0,5007** |
+| Baseline: `vol_20d` terakhir | 0,2153 | 0,3094 | 0,5146 | – | – | 0,4970 |
+
+![Perbandingan model](docs/images/model_comparison.png)
+
+![Kurva training](docs/images/training_curves.png)
+
+- LSTM lebih baik untuk memperkirakan angka volatilitas; GRU sedikit lebih baik untuk klasifikasi. Selisih keduanya kecil.
+- Dibanding baseline, kedua model menurunkan MAE sekitar 13–15%, tetapi akurasi klasifikasi kelas risiko hampir sama dengan baseline.
+- Kelas Rendah paling sulit dikenali (recall sekitar 0,27–0,29).
+- Validation loss terendah dicapai pada epoch 3 (LSTM) dan 4 (GRU), lalu cenderung naik sementara training loss turun. Early stopping dipakai untuk mencegah overfitting.
+
+## Fitur Aplikasi
+
+- Ringkasan pasar, grafik harga, volatilitas, dan RSI per saham.
+- Prediksi LSTM dan GRU berdampingan.
+- **Explainable AI:** 5 fitur paling berpengaruh per prediksi dengan metode occlusion.
+- Evaluasi model: metrik, kurva training, dan confusion matrix.
+- Unggah dataset dan dokumen DES, lalu unduh dataset aktif.
+- Login email/password dan Google (Supabase), profil, dan workspace terpisah per akun.
+
+## Instalasi dan Menjalankan
+
+Python 3.10 atau lebih baru.
+
+```bash
+git clone -b dashboard-redesign https://github.com/Alfian79/UAP-Machine_Learning.git
+cd UAP-Machine_Learning
 python -m venv .venv
-.venv\Scripts\Activate.ps1
+.venv\Scripts\activate          # Linux/macOS: source .venv/bin/activate
 pip install -r requirements.txt
+copy .env.example .env          # Linux/macOS: cp .env.example .env
 uvicorn src.stock_risk.api.app:app --reload
 ```
 
-Buka dashboard pada `http://127.0.0.1:8000`.
+Isi `SUPABASE_URL` dan `SUPABASE_PUBLISHABLE_KEY` pada `.env`, lalu buka http://127.0.0.1:8000.
 
-Endpoint penting:
-- `GET /` — dashboard
-- `GET /health` — status API
-- `GET /api/workspace/current` — workspace pribadi pengguna yang sedang login
-- `GET /api/data/active` — metadata dataset aktif milik workspace pengguna
-- `GET /api/stocks` — daftar ticker dari dataset aktif
-- `GET /api/market/overview` — ringkasan pasar dan volatilitas
-- `GET /api/stocks/{ticker}/history` — riwayat harga dan indikator
-- `POST /api/predict` — prediksi volatilitas LSTM dan GRU
-- `POST /api/data/filter` — filter DES dan aktivasi dataset baru
-- `GET /api/data/download` — unduh dataset aktif
-- `GET /api/models/metrics` — metrik evaluasi model
+Dengan PDM: `pdm install`, lalu `pdm run uvicorn src.stock_risk.api.app:app`.
 
-Dokumentasi API tersedia di `http://127.0.0.1:8000/docs`.
+### Setup Supabase
 
-## Cara memperbarui dataset melalui dashboard
+Jalankan file pada `supabase/migrations/` secara berurutan di SQL Editor, aktifkan provider Email (dan Google bila dipakai), lalu daftarkan URL aplikasi pada Authentication → URL Configuration.
 
-1. Buka menu **Data Workspace**.
-2. Pilih dataset saham mentah berformat CSV.
-3. Pilih workbook DES OJK berformat XLSX atau XLS.
-4. Isi label periode DES, misalnya `DES Periode II 2026`.
-5. Tekan **Filter dan aktifkan dataset**.
-6. Tunggu validasi selesai. Jika berhasil, dashboard otomatis memuat ulang daftar ticker, ringkasan pasar, dan grafik dari dataset baru.
-7. Buka **Analisis Saham** untuk memilih atau mengetik ticker yang ada pada universe baru.
+### Training ulang
 
-Dataset awal proyek digunakan sebagai fallback read-only. Setiap akun memiliki workspace pribadi; file hasil filter, CSV sumber, dokumen DES, dan laporan disimpan pada bucket privat `equitylens-workspaces` dengan path berdasarkan ID workspace. Cache lokal FastAPI berada di `data/workspace-cache/` dan hanya digunakan setelah hak akses workspace diverifikasi melalui Supabase.
-
-Semua endpoint data pengguna memerlukan `Authorization: Bearer <access_token>` dari sesi Supabase. Jangan menguji endpoint dataset dengan membuka URL langsung di tab browser; dashboard menambahkan token secara otomatis. Unduhan CSV juga dilakukan melalui JavaScript agar header autentikasi ikut dikirim.
-
-### Persyaratan kompatibilitas data
-
-CSV harus mempunyai kolom fitur historis yang digunakan model, termasuk `date`, `ticker`, `close`, `volume`, `vol_20d`, `sma_20`, `sma_50`, `sma_200`, `ret_1d`, `ret_5d`, `ret_20d`, `rsi_14`, `drawdown`, `beta_60d`, `corr_60d`, `rel_strength_20d`, dan `avg_value_20d_idr`. Jika kolom wajib tidak tersedia, sistem menolak aktivasi dan mempertahankan dataset aktif sebelumnya.
-
-## Cara kerja model
-
-- Input: 30 observasi perdagangan historis per ticker.
-- Fitur: 14 fitur numerik yang sama dengan pipeline training.
-- Model: LSTM dan GRU.
-- Output: estimasi volatilitas tahunan terealisasi untuk 5 hari perdagangan berikutnya.
-- Kategori risiko: Rendah, Sedang, Tinggi berdasarkan ambang kuantil yang dihitung pada data training.
-
-**Penting:** mengganti atau mengunggah dataset tidak otomatis melatih ulang model. Bobot LSTM/GRU dan scaler yang digunakan tetap artefak training yang sudah tersedia. Dataset baru hanya dapat diprediksi jika format fiturnya kompatibel dan memiliki setidaknya 30 observasi valid serta tanggal yang cukup mutakhir. Proses retraining harus dilakukan terpisah melalui pipeline training.
-
-## Batasan metodologi dan penggunaan
-
-- Filter DES mencocokkan ticker dengan snapshot dokumen DES yang diunggah. Snapshot periode tertentu tidak membuktikan bahwa suatu saham berstatus syariah pada seluruh tanggal historisnya. Analisis status historis memerlukan arsip DES dan tanggal efektif setiap periode.
-- Dataset sumber dapat memiliki survivorship bias apabila hanya mencakup saham yang masih aktif atau likuid saat dataset dibuat.
-- Volatilitas historis dan prediksi volatilitas bukan prediksi arah harga atau rekomendasi beli/jual.
-- Setiap akun menggunakan satu workspace pribadi pada tahap ini. Pemilih workspace tidak ditampilkan sampai fitur multi-workspace benar-benar tersedia.
-- Dataset unggahan disimpan di Supabase Storage privat; RLS memeriksa keanggotaan workspace. File cache server dipisahkan berdasarkan workspace ID dan bukan sumber data utama.
-- Dataset baseline proyek sama untuk semua akun dan bersifat read-only. Dataset yang diunggah pengguna tidak mengubah baseline atau dataset milik akun lain.
-
-## Struktur proyek
-
-```text
-frontend/                  # Dashboard HTML, CSS, JavaScript
-models/trained/             # Artefak model dan metrik
-data/interim/               # Dataset baseline hasil filter DES
-data/processed/             # Array preprocessing dan laporan
-data/workspace-cache/       # Cache privat per workspace (di-ignore Git)
-scripts/filter_des.py       # Mesin filter DES
-src/stock_risk/api/         # FastAPI
-src/stock_risk/inference/   # Prediksi LSTM dan GRU
-tests/                      # Pengujian
-reports/                    # Audit dan evaluasi eksperimen
+```bash
+pip install -r requirements-train.txt
+python scripts/prepare_dataset.py --input data/interim/filtered-stock-features-des-periode-i-2026.csv
+python scripts/train_models.py
+python scripts/export_weights.py
+python scripts/plot_results.py
+pytest
 ```
 
-## Atribusi data
+Server memakai bobot hasil ekspor dengan perhitungan NumPy, sehingga tidak memerlukan TensorFlow. Kesamaannya dengan Keras diuji di `tests/test_numpy_inference.py`.
 
-Dataset saham dan dokumen DES mengikuti lisensi serta ketentuan atribusi dari masing-masing sumber. Status syariah mengacu pada dokumen DES OJK yang diunggah pengguna.
+## Struktur Proyek
+
+```text
+src/stock_risk/   API, preprocessing, model, inference
+frontend/         HTML, CSS, JavaScript
+scripts/          filter DES, preprocessing, training, ekspor bobot
+models/trained/   model, bobot, metrik, riwayat training
+data/             dataset hasil filter dan array siap latih
+supabase/         migrasi database dan aturan akses
+tests/            pengujian
+```
+
+## Batasan
+
+- Prediksi adalah estimasi volatilitas, bukan arah harga atau rekomendasi investasi.
+- Filter DES memakai satu periode, sehingga tidak membuktikan status syariah sepanjang histori.
+- Dataset hanya memuat saham yang masih aktif (survivorship bias).
+- Terdapat nilai `vol_20d` ekstrem (maksimum sekitar 53,5) yang belum ditangani.
+- Unggah dataset baru tidak melatih ulang model.
+
+Detail: [filter DES](docs/data_filtering.md) · [preprocessing](docs/preprocessing.md) · [arsitektur multi-pengguna](docs/multi_user_auth_architecture.md)

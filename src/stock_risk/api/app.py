@@ -12,6 +12,7 @@ import tempfile
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
+from functools import lru_cache
 from io import BytesIO
 from pathlib import Path
 from typing import Any
@@ -141,7 +142,7 @@ def get_user_token(authorization: str | None) -> str:
 
 def get_user_workspace(user: dict[str, Any], token: str) -> dict[str, Any]:
     rows = supabase_user_request(
-        "/rest/v1/workspaces?select=id,name,owner_id&order=created_at.asc&limit=1", token
+        f"/rest/v1/workspaces?select=id,name,owner_id&owner_id=eq.{quote(user['id'])}&order=created_at.asc&limit=1", token
     ) or []
     if rows:
         return rows[0]
@@ -183,13 +184,19 @@ def _upload_storage_object(path: str, content: bytes, mime: str, token: str) -> 
     )
 
 
+@lru_cache(maxsize=1)
+def load_default_dataset() -> pd.DataFrame:
+    """Dataset bawaan bersifat read-only, cukup dibaca sekali."""
+    return pd.read_csv(DEFAULT_DATASET)
+
+
 def get_workspace_dataset_context(user: dict[str, Any], token: str) -> tuple[pd.DataFrame, dict[str, Any], dict[str, Any] | None, dict[str, Any]]:
     workspace = get_user_workspace(user, token)
     record = _workspace_record(workspace["id"], token)
     if not record:
         if not DEFAULT_DATASET.is_file():
             raise HTTPException(status_code=500, detail="Dataset dasar proyek tidak ditemukan.")
-        frame = pd.read_csv(DEFAULT_DATASET)
+        frame = load_default_dataset()
         latest = pd.to_datetime(frame["date"], errors="coerce").max()
         metadata = {
             "dataset_name": "Dataset awal proyek",
@@ -477,6 +484,18 @@ def get_model_metrics():
     if not METRICS_FILE.is_file():
         raise HTTPException(status_code=404, detail="File metrik model belum ditemukan.")
     return json.loads(METRICS_FILE.read_text(encoding="utf-8"))
+
+
+@app.get("/api/models/history")
+def get_model_history():
+    """Kurva loss training dan validation per epoch."""
+    history = {}
+    for name in ("lstm", "gru"):
+        path = METRICS_FILE.parent / f"{name}_history.json"
+        if not path.is_file():
+            raise HTTPException(status_code=404, detail="File riwayat training belum ditemukan.")
+        history[name] = json.loads(path.read_text(encoding="utf-8"))
+    return history
 
 
 @app.post("/api/predict")

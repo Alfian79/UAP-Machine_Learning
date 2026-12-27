@@ -271,8 +271,9 @@ async function runStockAnalysis() {
 
   try {
     const history = await fetchJSON(`/api/stocks/${encodeURIComponent(ticker)}/history?limit=180`);
-    renderStockHistory(history);
+    // Tampilkan area dulu agar Chart.js mendapat ukuran kanvas yang benar.
     $("stock-workspace").classList.remove("hidden");
+    renderStockHistory(history);
     try {
       const body = new FormData();
       body.append("ticker", ticker);
@@ -364,6 +365,7 @@ function renderStockHistory(payload) {
 }
 
 function renderPrediction(result) {
+  renderImportance(result.feature_importance);
   const lstm = result.predictions.lstm;
   const gru = result.predictions.gru;
   setRiskPill($("result-risk"), lstm.risk);
@@ -399,6 +401,39 @@ function renderModelCharts(data) {
     options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom" } }, scales: { x: { grid: { display: false } }, y: { beginAtZero: true, max: 1, ticks: { callback: value => `${(value * 100).toFixed(0)}%` }, grid: { color: "rgba(148,163,184,.12)" } } } }
   });
   renderConfusionMatrix();
+}
+
+function renderHistoryCharts(history) {
+  ["lstm", "gru"].forEach(name => {
+    const item = history[name];
+    new Chart($(name + "HistoryChart"), {
+      type: "line",
+      data: {
+        labels: item.loss.map((_, i) => i + 1),
+        datasets: [
+          { label: "Training loss", data: item.loss, borderColor: "#77d5b3", pointRadius: 2 },
+          { label: "Validation loss", data: item.val_loss, borderColor: "#e3b36f", pointRadius: 2 }
+        ]
+      },
+      options: { responsive: true, maintainAspectRatio: false, scales: { x: { title: { display: true, text: "Epoch" } } } }
+    });
+  });
+}
+
+function renderImportance(importance) {
+  ["lstm", "gru"].forEach(name => {
+    const list = $(name + "-importance");
+    list.innerHTML = "";
+    (importance?.[name] || []).forEach(item => {
+      const row = document.createElement("div");
+      const label = document.createElement("span");
+      const value = document.createElement("strong");
+      label.textContent = item.feature;
+      value.textContent = (item.effect >= 0 ? "+" : "") + item.effect.toFixed(4);
+      row.append(label, value);
+      list.appendChild(row);
+    });
+  });
 }
 
 function renderConfusionMatrix() {
@@ -438,6 +473,7 @@ function renderConfusionMatrix() {
 }
 
 async function loadMetrics() {
+  fetchJSON("/api/models/history").then(renderHistoryCharts).catch(console.error);
   metricsData = await fetchJSON("/api/models/metrics");
   renderModelCharts(metricsData);
 }
@@ -808,13 +844,8 @@ $("sign-out").addEventListener("click", async () => {
   try {
     const { error } = await supabaseClient.auth.signOut({ scope: "local" });
     if (error) throw error;
-    authSession = null; authUser = null; userProfile = null; authReady = false;
-    closeTopMenus();
-    $("profile-modal").classList.add("hidden");
-    $("profile-modal").style.display = "none";
-    $("auth-gate").classList.remove("hidden");
-    $("auth-form").reset();
-    showAuthMessage("Anda berhasil keluar dari EquityLens.", "success");
+    // Muat ulang agar tidak ada data pengguna sebelumnya yang tertinggal di layar.
+    window.location.replace(window.location.pathname);
   } catch (error) {
     button.disabled = false;
     button.innerHTML = 'Keluar dari akun <span>↗</span>';

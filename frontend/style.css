@@ -1049,3 +1049,6 @@ canvas:not(#market-candle-ambient) { position: relative; z-index: 1; }
 .profile-avatar-upload input{width:100%;padding:10px;border:1px solid rgba(173,205,226,.3);border-radius:9px;background:rgba(5,13,22,.9);color:#dce7ef;font:11px "Inter",sans-serif}
 .profile-avatar-upload button{justify-self:start;padding:9px 13px;border:1px solid rgba(119,213,179,.35);border-radius:8px;background:rgba(105,213,173,.12);color:#a9f4d4;font:650 11px "Inter",sans-serif;cursor:pointer}
 .profile-avatar-upload button:disabled{opacity:.55;cursor:wait}
+
+/* Menu akun harus berada di atas header halaman agar tombolnya bisa diklik. */
+.app-shell .app-topnav { position: sticky; top: 0; z-index: 100; }
