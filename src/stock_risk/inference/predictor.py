@@ -1,4 +1,4 @@
-﻿"""Inference utilities for trained LSTM and GRU volatility models."""
+"""Inference utilities for trained LSTM and GRU volatility models."""
 from __future__ import annotations
 
 import json
@@ -8,6 +8,10 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
+
+from .numpy_models import load_numpy_models
+
+BASE_DIR = Path(__file__).resolve().parents[3]
 
 
 REQUIRED_COLUMNS = [
@@ -27,12 +31,10 @@ RISK_LABELS = {
 
 @lru_cache(maxsize=1)
 def load_artifacts(
-    model_dir: str = "models/trained",
-    processed_dir: str = "data/processed",
+    model_dir: str = str(BASE_DIR / "models" / "trained"),
+    processed_dir: str = str(BASE_DIR / "data" / "processed"),
 ) -> dict[str, Any]:
     """Load trained models and preprocessing artifacts once."""
-    import tensorflow as tf
-
     model_root = Path(model_dir)
     processed_root = Path(processed_dir)
 
@@ -40,8 +42,7 @@ def load_artifacts(
     report_path = processed_root / "preprocessing-report.json"
 
     required_files = [
-        model_root / "lstm_volatility.keras",
-        model_root / "gru_volatility.keras",
+        model_root / "inference_weights.npz",
         arrays_path,
         report_path,
     ]
@@ -63,12 +64,7 @@ def load_artifacts(
         raise ValueError("Ukuran fitur dan scaler tidak konsisten.")
 
     return {
-        "lstm": tf.keras.models.load_model(
-            model_root / "lstm_volatility.keras", compile=False
-        ),
-        "gru": tf.keras.models.load_model(
-            model_root / "gru_volatility.keras", compile=False
-        ),
+        **load_numpy_models(model_root / "inference_weights.npz"),
         "feature_names": feature_names,
         "scaler_mean": scaler_mean,
         "scaler_scale": scaler_scale,
@@ -217,7 +213,7 @@ def predict_ticker(
 
     predictions: dict[str, float] = {}
     for model_name in ("lstm", "gru"):
-        result = artifacts[model_name].predict(window, verbose=0)
+        result = artifacts[model_name].predict(window)
         predictions[model_name] = max(0.0, float(np.asarray(result).reshape(-1)[0]))
 
     low = float(artifacts["risk_thresholds"]["low_upper"])
@@ -232,7 +228,23 @@ def predict_ticker(
 
     latest = history.iloc[-1]
 
+    # Kontribusi fitur (occlusion): satu fitur diganti rata-rata training (nol
+    # setelah scaling), lalu diukur seberapa jauh prediksi berubah.
+    names = artifacts["feature_names"]
+    occluded = np.repeat(window, len(names), axis=0)
+    for index in range(len(names)):
+        occluded[index, :, index] = 0.0
+    importance = {}
+    for model_name in ("lstm", "gru"):
+        changed = np.asarray(artifacts[model_name].predict(occluded)).reshape(-1)
+        effect = predictions[model_name] - changed
+        order = np.argsort(-np.abs(effect))[:5]
+        importance[model_name] = [
+            {"feature": names[i], "effect": float(effect[i])} for i in order
+        ]
+
     return {
+        "feature_importance": importance,
         "ticker": ticker.strip().upper(),
         "as_of_date": latest["date"].strftime("%Y-%m-%d"),
         "latest_close": float(latest["close"]),

@@ -1,128 +1,128 @@
-# Shariah Stock Volatility Forecasting and Risk Classification
+# EquityLens — Shariah Stock Volatility Forecasting and Risk Classification
 
-Proyek Ujian Akhir Praktikum Machine Learning — Informatics Laboratory, Universitas Muhammadiyah Malang.
+Proyek Ujian Akhir Praktikum Machine Learning, Informatics Laboratory, Universitas Muhammadiyah Malang.
 
-## Deskripsi
+**Dino Alfian Zamri — 202310370311329** · Data tabular (numerik, runtun waktu)
 
-Aplikasi web untuk mempelajari dan memperkirakan volatilitas saham yang tercantum dalam Daftar Efek Syariah (DES) OJK, kemudian menyajikan interpretasi tingkat risiko berdasarkan hasil prediksi.
+## Live Demo
 
-Penelitian membandingkan dua model Deep Learning untuk data runtun waktu:
-- Long Short-Term Memory (LSTM)
-- Gated Recurrent Unit (GRU)
+Link: https://uap-machinelearning-production.up.railway.app/#models
 
-**Status proyek:** fondasi data dan API unggah/filter sedang dibangun. Belum ada model terlatih atau hasil evaluasi yang diklaim.
+## Deskripsi Proyek
 
-## Tujuan
+**Latar belakang.** Investor saham syariah perlu mengetahui seberapa besar harga suatu saham cenderung berfluktuasi, bukan hanya harganya saat ini.
 
-1. Memungkinkan pengguna mengunggah dataset saham mentah dan dokumen DES terbaru melalui dashboard.
-2. Memvalidasi file dan menyaring saham berdasarkan kode yang tercantum pada dokumen DES yang diunggah.
-3. Menyediakan file hasil filter dan laporan audit yang dapat diunduh.
-4. Membentuk data time-series dengan urutan waktu yang benar.
-5. Membandingkan LSTM dan GRU tanpa data leakage.
-6. Menyajikan prediksi volatilitas dan kategori risiko melalui aplikasi web.
+**Tujuan.**
+1. Memperkirakan volatilitas tahunan saham untuk 5 hari bursa berikutnya.
+2. Mengelompokkan hasilnya menjadi risiko Rendah, Sedang, atau Tinggi.
+3. Membandingkan model LSTM dan GRU pada data dan periode uji yang sama.
+4. Menyediakan aplikasi web multi-pengguna dengan workspace terpisah per akun.
 
-## Rencana teknologi
+## Dataset
 
-- Python 3.10+
-- pandas, NumPy, scikit-learn
-- TensorFlow / Keras
-- FastAPI untuk backend API
-- HTML, CSS, dan JavaScript untuk frontend Custom Web
-- Plotly.js untuk visualisasi
+- **Sumber:** [IDX Stock Features — Aethereal Data](https://dataset.aethereal.top/datasets/idx-stock-features), lisensi CC BY 4.0, diturunkan dari data harian Yahoo Finance.
+- **Data yang dipakai:** 190.579 baris, 19 kolom, 73 saham, 2 Januari 2015 sampai 15 Desember 2026, setelah disaring dengan Daftar Efek Syariah (DES) OJK.
+- **Augmentasi:** tidak dipakai, karena jumlah data sudah memenuhi syarat.
+- **Sitasi:** Aethereal (2026). IDX Stock Features [Data set]. Aethereal Data.
 
-## Alur aplikasi yang direncanakan
+## Preprocessing
 
-1. Pengguna mengunggah CSV saham mentah dan workbook DES OJK melalui dashboard.
-2. Backend memeriksa format file, kolom wajib, tanggal, dan struktur workbook.
-3. Sistem mencocokkan kode saham pada CSV dengan kode saham dalam DES.
-4. Dashboard menampilkan ringkasan data mentah, jumlah kode DES, ticker cocok/tidak cocok, dan ringkasan data hasil filter.
-5. Pengguna mengunduh CSV hasil filter beserta laporan audit.
-6. Dataset hasil filter diteruskan ke pipeline preprocessing dan model LSTM/GRU.
+- 14 fitur: return 1/5/20 hari, volatilitas 20 hari, RSI, drawdown, beta, korelasi, relative strength, rasio harga terhadap SMA 20/50/200, log volume, dan log nilai transaksi.
+- Target: volatilitas terealisasi 5 hari berikutnya, `sqrt(252/5 × Σ return²)`.
+- Jendela input 30 hari per saham.
+- Pembagian kronologis: training 121.355 sampel (sampai April 2023), validation 30.639 (sampai Februari 2025), test 31.068 (sampai Desember 2026).
+- Scaler dan batas kelas risiko (kuantil 1/3 = 0,2416 dan 2/3 = 0,4161) dihitung **hanya dari data training**.
 
-Proses filter dibuat generik: tidak mengunci nama file atau periode DES tertentu. Label periode DES dimasukkan pengguna saat upload. Dataset mentah tidak ditimpa.
+## Model
 
-## Struktur repository
+| Bagian | Isi |
+|---|---|
+| Lapisan rekuren | LSTM 64 unit atau GRU 64 unit |
+| Regularisasi | Dropout 0,2 |
+| Dense | 32 unit, ReLU |
+| Output | 1 unit, softplus (hasil selalu positif) |
+| Loss dan optimizer | Huber, Adam 0,001 |
+| Callback | ModelCheckpoint, EarlyStopping (patience 6), ReduceLROnPlateau |
 
-```text
-.
-├── data/
-│   ├── raw/
-│   ├── interim/
-│   └── processed/
-├── scripts/
-│   └── filter_des.py       # Mesin filter yang dapat dipakai CLI dan API
-├── src/
-│   └── stock_risk/
-│       ├── api/             # FastAPI
-│       ├── data/            # Validasi dan pengolahan data
-│       ├── features/
-│       ├── preprocessing/
-│       └── models/
-├── tests/
-├── notebooks/
-├── docs/
-├── requirements.txt
-└── README.md
-```
+## Hasil dan Analisis
 
-## Menjalankan backend API
+| Model | MAE | RMSE | Accuracy | Precision (macro) | Recall (macro) | F1 (macro) |
+|---|---|---|---|---|---|---|
+| LSTM | **0,1839** | **0,2824** | 0,5076 | **0,5807** | 0,4975 | 0,4912 |
+| GRU | 0,1873 | 0,2858 | **0,5144** | 0,5720 | **0,5032** | **0,5007** |
+| Baseline: `vol_20d` terakhir | 0,2153 | 0,3094 | 0,5146 | – | – | 0,4970 |
 
-Buat virtual environment dan instal dependensi:
+![Perbandingan model](docs/images/model_comparison.png)
+
+![Kurva training](docs/images/training_curves.png)
+
+- LSTM lebih baik untuk memperkirakan angka volatilitas; GRU sedikit lebih baik untuk klasifikasi. Selisih keduanya kecil.
+- Dibanding baseline, kedua model menurunkan MAE sekitar 13–15%, tetapi akurasi klasifikasi kelas risiko hampir sama dengan baseline.
+- Kelas Rendah paling sulit dikenali (recall sekitar 0,27–0,29).
+- Validation loss terendah dicapai pada epoch 3 (LSTM) dan 4 (GRU), lalu cenderung naik sementara training loss turun. Early stopping dipakai untuk mencegah overfitting.
+
+## Fitur Aplikasi
+
+- Ringkasan pasar, grafik harga, volatilitas, dan RSI per saham.
+- Prediksi LSTM dan GRU berdampingan.
+- **Explainable AI:** 5 fitur paling berpengaruh per prediksi dengan metode occlusion.
+- Evaluasi model: metrik, kurva training, dan confusion matrix.
+- Unggah dataset dan dokumen DES, lalu unduh dataset aktif.
+- Login email/password dan Google (Supabase), profil, dan workspace terpisah per akun.
+
+## Instalasi dan Menjalankan
+
+Python 3.10 atau lebih baru.
 
 ```bash
+git clone -b dashboard-redesign https://github.com/Alfian79/UAP-Machine_Learning.git
+cd UAP-Machine_Learning
 python -m venv .venv
-```
-
-Windows PowerShell:
-
-```powershell
-.venv\Scripts\Activate.ps1
+.venv\Scripts\activate          # Linux/macOS: source .venv/bin/activate
 pip install -r requirements.txt
+copy .env.example .env          # Linux/macOS: cp .env.example .env
 uvicorn src.stock_risk.api.app:app --reload
 ```
 
-Setelah server berjalan:
-- Health check: `http://127.0.0.1:8000/health`
-- Dokumentasi API interaktif: `http://127.0.0.1:8000/docs`
-- Endpoint upload dan filter: `POST /api/data/filter`
+Isi `SUPABASE_URL` dan `SUPABASE_PUBLISHABLE_KEY` pada `.env`, lalu buka http://127.0.0.1:8000.
 
-Endpoint menerima:
-- `stock_csv`: dataset saham mentah (.csv)
-- `des_excel`: workbook DES (.xlsx atau .xls)
-- `des_period`: label periode DES, misalnya "DES Periode II 2026"
+Dengan PDM: `pdm install`, lalu `pdm run uvicorn src.stock_risk.api.app:app`.
 
-Respons berupa ZIP yang berisi CSV hasil filter, daftar ticker cocok/tidak cocok, dan laporan JSON. Dashboard nantinya akan menggunakan endpoint yang sama dan menyajikan isi laporan dalam tampilan yang lebih mudah dibaca.
+### Setup Supabase
 
-## Menjalankan filter melalui command line
+Jalankan file pada `supabase/migrations/` secara berurutan di SQL Editor, aktifkan provider Email (dan Google bila dipakai), lalu daftarkan URL aplikasi pada Authentication → URL Configuration.
+
+### Training ulang
 
 ```bash
-python scripts/filter_des.py --input data/raw/idx-stock-features.csv --des data/raw/des-p2-2026.xlsx --label "DES Periode II 2026" --prefix des-p2-2026
+pip install -r requirements-train.txt
+python scripts/prepare_dataset.py --input data/interim/filtered-stock-features-des-periode-i-2026.csv
+python scripts/train_models.py
+python scripts/export_weights.py
+python scripts/plot_results.py
+pytest
 ```
 
-Detail penggunaan dan batasan metodologi ada di [docs/data_filtering.md](docs/data_filtering.md).
+Server memakai bobot hasil ekspor dengan perhitungan NumPy, sehingga tidak memerlukan TensorFlow. Kesamaannya dengan Keras diuji di `tests/test_numpy_inference.py`.
 
-## Pipeline preprocessing time-series
+## Struktur Proyek
 
-Rancangan preprocessing dan pencegahan data leakage didokumentasikan di [docs/preprocessing.md](docs/preprocessing.md). Implementasi awal tersedia di `src/stock_risk/preprocessing/pipeline.py`, dengan pengujian di `tests/test_preprocessing.py`. Pipeline menggunakan window 30 hari, target volatilitas terealisasi 5 hari berikutnya, 14 fitur numerik, pembagian kronologis, dan scaler yang hanya di-fit pada training. Jumlah sampel aktual harus dihitung dari file hasil filter yang dipakai; belum ada hasil training atau metrik model yang diklaim.
+```text
+src/stock_risk/   API, preprocessing, model, inference
+frontend/         HTML, CSS, JavaScript
+scripts/          filter DES, preprocessing, training, ekspor bobot
+models/trained/   model, bobot, metrik, riwayat training
+data/             dataset hasil filter dan array siap latih
+supabase/         migrasi database dan aturan akses
+tests/            pengujian
+```
 
-## Batasan metodologi DES
+## Batasan
 
-Filter ini menunjukkan kecocokan ticker dengan snapshot DES yang diunggah. DES periode terbaru tidak boleh digunakan untuk menyimpulkan status syariah saham pada seluruh histori masa lalu. Untuk label syariah historis yang akurat, dibutuhkan arsip DES untuk setiap periode beserta tanggal efektifnya, lalu status saham dicocokkan terhadap tanggal perdagangan.
+- Prediksi adalah estimasi volatilitas, bukan arah harga atau rekomendasi investasi.
+- Filter DES memakai satu periode, sehingga tidak membuktikan status syariah sepanjang histori.
+- Dataset hanya memuat saham yang masih aktif (survivorship bias).
+- Terdapat nilai `vol_20d` ekstrem (maksimum sekitar 53,5) yang belum ditangani.
+- Unggah dataset baru tidak melatih ulang model.
 
-Dataset sumber juga dapat memiliki survivorship bias apabila hanya mencakup saham yang masih aktif atau likuid saat dataset dibuat. Batasan ini harus dicatat dalam laporan penelitian.
-
-## Rencana metodologi model
-
-1. Audit kualitas dan cakupan data hasil filter.
-2. Susun target volatilitas masa depan dari return pada horizon yang ditetapkan.
-3. Urutkan observasi per ticker dan tanggal.
-4. Pisahkan train/validation/test secara kronologis.
-5. Fit scaler hanya pada data training.
-6. Bentuk window historis per ticker tanpa mencampur saham.
-7. Latih dan evaluasi LSTM serta GRU pada periode pengujian yang sama.
-
-Parameter window, horizon prediksi, definisi volatilitas, dan ambang kategori risiko akan ditetapkan serta didokumentasikan sebelum training.
-
-## Lisensi dan atribusi
-
-Lisensi kode proyek akan ditentukan kemudian. Dataset pihak ketiga tetap mengikuti lisensi dan ketentuan atribusi dari pemilik sumbernya.
+Detail: [filter DES](docs/data_filtering.md) · [preprocessing](docs/preprocessing.md) · [arsitektur multi-pengguna](docs/multi_user_auth_architecture.md)
