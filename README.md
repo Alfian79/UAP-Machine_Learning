@@ -6,7 +6,7 @@ Proyek Ujian Akhir Praktikum Machine Learning, Informatics Laboratory, Universit
 
 ## Live Demo
 
-Link: _akan diisi setelah deploy_
+Link: https://uap-machinelearning-production.up.railway.app/#models
 
 ## Deskripsi Proyek
 
